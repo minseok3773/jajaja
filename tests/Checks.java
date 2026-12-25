@@ -28,6 +28,9 @@ public class Checks {
   Arrays.fill(allowed,true);ok(choose("TLLL",4).id==0);
   // Board from a received frame: the light ball under the TNT must beat ordinary matches.
   Logic.Move best=choose("RrrgrPrgrgrTgyyrL?ryyy?yryT?yr",5);ok(best.id==1&&best.a==11&&best.b==16);
+  // Same frame without power pieces: a match touching a lotus pot comes before a plain match.
+  best=choose("?rrgr"+"?rgrg"+"r?gyy"+"r?Xry"+"yyXyr"+"y?Xyr",5);
+  ok(best!=null&&best.id==5&&best.a==18&&best.b==19);
   order[0]=1;order[1]=0;ok(choose("TLLL",4).id==1);
   ok(choose("???L"+"L???",4)==null);
   ok(!Logic.stable("rrrrrrrrrrrrrrrr".toCharArray(),4));
