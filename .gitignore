@@ -1,0 +1,25 @@
+# Local signing and device configuration
+*.p12
+*.keystore
+*.jks
+*.pem
+*.key
+localpass*
+local.properties
+key.properties
+.env
+.env.*
+# Test input, private captures, temporary build output
+/testdata/
+/sdk/
+/out/
+*.raw
+*.h264
+*.log
+*.idsig
+*.apk
+*.zip
+!/downloads/MatchPilot-0.3.1.apk
+!/downloads/MatchPilot-0.3.1-install.zip
+.idea/
+.DS_Store
