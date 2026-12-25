@@ -127,6 +127,15 @@ final class Locator {
   for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){int c=pixel(p,x+u*i*.15f,y+v*j*.15f);if(c>=0&&gap(c,floor)>60)n++;}
   return n>=5;
  }
+ // Same 7x7 points as Eye.read.
+ float[] cell(int[] p,float x,float y,float u,float v){
+  float[] f=new float[Shapes.SIZE];int n=0;
+  for(int j=-3;j<=3;j++)for(int i=-3;i<=3;i++){
+   int c=pixel(p,x+i*.103f*u,y+j*.103f*v);
+   f[n++]=c>>16&255;f[n++]=c>>8&255;f[n++]=c&255;
+  }
+  return f;
+ }
  int floor(int[] p,ArrayList<Dot> good,float x,float y,float u,float v){
   int[][] c=new int[3][good.size()*4];int n=0;
   for(Dot d:good)if(aligns(d,x,y,u,v)){
@@ -145,10 +154,14 @@ final class Locator {
    grown=false;
    for(int side=0;side<4;side++){
     boolean row=side<2;if((row?b-t:r-l)+1>=14)continue;
-    int line=side==0?t-1:side==1?b+1:side==2?l-1:r+1,n=0;
+    int line=side==0?t-1:side==1?b+1:side==2?l-1:r+1,n=0;boolean seen=false;
     for(int k=row?l:t;k<=(row?r:b);k++)
-     if(tile(p,x+((row?k:line)-64)*u,y+((row?line:k)-64)*v,u,v,floor))n++;
-    if(n<2)continue;
+    {
+     float cx=x+((row?k:line)-64)*u,cy=y+((row?line:k)-64)*v;
+     if(tile(p,cx,cy,u,v,floor))n++;
+     if(cx>u*.35f&&cy>v*.35f&&cx<w-u*.35f&&cy<h-v*.35f&&Shapes.known(cell(p,cx,cy,u,v))!=0)seen=true;
+    }
+    if(n<2&&!seen)continue;
     if(side==0)t--;else if(side==1)b++;else if(side==2)l--;else r++;
     grown=true;
    }

@@ -46,15 +46,17 @@ class ShapeCheck{
    // A user-registered ordinary colour must not be overruled.
    none.add('r',samples[at]);ok(none.read(samples,base)[at]=='r');
   }
- // Built-in examples: right count, clearly apart, tolerant to stream noise, and a user label wins.
-  ok(Shapes.ready.size()==6);
+ // Built-in examples: right count, clearly apart, tolerant to stream noise, and safe from a wrong label.
+  ok(Shapes.ready.size()==12);
   for(Shapes.Shape a:Shapes.ready.list){
-   for(Shapes.Shape b:Shapes.ready.list)ok(a==b||Logic.dist(a.data,b.data)>60);
+   for(Shapes.Shape b:Shapes.ready.list)ok(a==b||Logic.dist(a.data,b.data)>45);
    float[] seen=a.data.clone();for(int i=0;i<147;i++)seen[i]=seen[i]!=seen[i]?90:Math.max(0,Math.min(255,seen[i]+r.nextInt(41)-20));
-   Shapes user=new Shapes();ok(user.read(new float[][]{seen},new char[]{'y'})[0]==a.kind);
-   user.add('r',seen);ok(user.read(new float[][]{seen},new char[]{'y'})[0]=='r');
+   for(int i=0;i<147;i++)if(a.data[i]!=a.data[i])seen[i]=a.data[0];
+   Shapes user=new Shapes();ok(user.read(new float[][]{seen},new char[]{'v'})[0]==a.kind);
+   user.add('L',seen);ok(user.read(new float[][]{seen},new char[]{'v'})[0]==a.kind);
   }
-  for(int c:colors)ok(new Shapes().read(new float[][]{cell(c,12)},new char[]{'?'})[0]=='?');
+  for(int c:colors){char k=new Shapes().read(new float[][]{cell(c,12)},new char[]{'?'})[0];ok(k=='?'||Logic.basic(k));}
+  ok(Shapes.known(cell(0x4a2018,8))==0);
   // Too few blocks to form a reliable group: keep the colour.
   float[][] few={cell(0xd72531,2),cell(0xd72531,2),ball()};
   ok(new String(new Shapes().read(few,"rrr".toCharArray())).equals("rrr"));

@@ -47,6 +47,14 @@ class GridCheck{
    check(g!=null&&g.cols==9&&g.rows==7&&Math.abs(g.top*792-300)<1&&Math.abs(g.left*396-4)<1);
    for(int i=0;i<9;i++)check(g.base[(side==0?0:54)+i]=='?');
   }
+  // One known piece (a log here) is enough to keep the next line of the board.
+  make(7,7,45,350,42,48);
+  float[] log=null;for(Shapes.Shape s:Shapes.ready.list)if(s.kind=='X')log=s.data;
+  for(int j=-24;j<24;j++)for(int k=-21;k<21;k++){
+   int yy=Math.max(0,Math.min(6,Math.round(j/48f/.103f)+3)),xx=Math.max(0,Math.min(6,Math.round(k/42f/.103f)+3)),n=(yy*7+xx)*3;
+   p[(350+7*48+24+j)*396+45+21+k]=log[n]!=log[n]?0x905030:(int)log[n]<<16|(int)log[n+1]<<8|(int)log[n+2];
+  }
+  Locator.Grid more=loc.locate(p);check(more!=null&&more.cols==7&&more.rows==8);
   Arrays.fill(p,0xd72531);check(loc.locate(p)==null);
   Random r=new Random(2);
   for(int i=0;i<p.length;i++)p[i]=r.nextInt();check(loc.locate(p)==null);

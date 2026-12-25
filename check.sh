@@ -14,7 +14,7 @@ java -m jdk.compiler/com.sun.tools.javac.Main -encoding UTF-8 -d out/tests src/k
 java -cp out/tests kr.matchpilot.app.PairCheck
 java -m jdk.compiler/com.sun.tools.javac.Main -encoding UTF-8 -d out/tests src/kr/matchpilot/app/LinkStep.java tests/LinkCheck.java
 java -cp out/tests kr.matchpilot.app.LinkCheck
-java -m jdk.compiler/com.sun.tools.javac.Main -encoding UTF-8 -d out/tests src/kr/matchpilot/app/Locator.java tests/GridCheck.java
+java -m jdk.compiler/com.sun.tools.javac.Main -encoding UTF-8 -d out/tests src/kr/matchpilot/app/Logic.java src/kr/matchpilot/app/Shapes.java src/kr/matchpilot/app/Locator.java tests/GridCheck.java
 java -cp out/tests kr.matchpilot.app.GridCheck
 java -m jdk.compiler/com.sun.tools.javac.Main -encoding UTF-8 -d out/tests src/kr/matchpilot/app/ScreenSize.java tests/ScreenCheck.java
 for size in 720x1280 720x1560 1080x1920 1170x2532 540x1170 586x1266;do

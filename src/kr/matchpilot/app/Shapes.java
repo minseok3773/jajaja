@@ -4,18 +4,27 @@ import java.util.*;
 // User-registered block examples. Each example is only a 7x7 colour grid, never a screenshot.
 final class Shapes {
  static final int SIZE=147,LIMIT=4;
- static final double MATCH=30,SAME=12;
+ static final double MATCH=24,SAME=12;
  private static final String HEADER="1";
- // Ready-made examples measured on received frames: rocket across, rocket down, propeller, TNT, light ball, lotus pot.
- // The middle of the last three was hidden by the app's own marker, so "--" leaves those points out.
+ // Ready-made examples measured on received frames: rocket across, rocket down, propeller, TNT, light ball, lotus pot,
+ // wooden log, the four common colours and the diving helmet (left out as ?).
+ // The middle of some was hidden by the app's own marker, so "--" leaves those points out.
  private static final String READY=
   "1;R7585b7d3b254dca1158f8fb6ae7f51e6b41e6e7ab74b56a3e4c846c7920cd42e30c34e1ee8cd13545ca37883cce5c92ebf7b09d42b34c8452de8d305717ac58b91cfe6ca28bf6c07e6555ac0462be8d9058088d3525ca1de981ec1670a9f0a0db4321bde9b03444c9428356cd48228c95f0a950708b13613e8810828307053628aa9612bb759067e89ae7d4f38cb620846517b"+
   ";R7b88bd5a659c7e87bf646caa5e68aa495596445583a57951ac8856ac9159a99a4fab9058b09558b08b56af6b2fdc8012e3910fe3af12e5b01fddab19c988228698c3cb262bc32626e35e66ad0e10ac090a9495bacc7b3ada6225c54a1fcf592bbf4214ce5722ce8227a66430de8a14e69d0ee7c00ce5ba0ce5bc1bbf85215e6a962830602f376a5e669d4a5588424d847884af"+
   ";P9398a8bc7c13e8ac1c8b422f42529829357e8798c8981717a71222e2be1b35408743529e263672ca903aeacd3bebda33eadb2a4c569a213070222f6bb66c328a3d07e8d7349b1e26e9dd42d8c75ae1d572d7b12c80787feae13ac52f48d88060e6b21d942c1eae3221737fa2c3870de9e14bd1902cad6503e6b71acb68408495c2553f2e935207a86902c4860f975303a65f02"+
   ";Tb30e09fff8a7f4df7b9f5224f1b170c55a33a30a03c2170df7d292a6642ee95b4eea3f39cf312cbb1710bc14099e261e------------------a4221bb3130ff39218a78221------------------83651cf39115ff8c1cd38d1d------------------50302efd8d1cb02b07ed8b2a9974454644239d8046f59b2da42705d62214ba312dde2013ee2c17d71e1abf2e2ec51e1b"+
   ";L4797cbb7322ab70a0cfadc3ef9ec17ea9923d16428a41d1ae05c21cb453cc19837deb518f5be2fc96950a41817b33018------------------b4191ef6a66972b52040942e------------------46171e980507837a2f2c960c------------------70905b891606d7495cac1423a60c19710d1d766d6c1e8ced922c345b364d95190f9b1407920a128d100884212e961616"+
-  ";X412597432a945639ad6646b4593ba84229933e27935a3fb57088625f79465e554fa1757b4f5e595541a05a3eb75e8239------------------61991b53408e7a759b2e5912------------------2d56114e41716f52c53e5432------------------54791e6b58b2432c96573cb3694dc2403680674cbe5b3eb647309bd59f5865466f49295f46276246255d674979cc9e5e";
- static final double READY_MATCH=55;
+  ";X412597432a945639ad6646b4593ba84229933e27935a3fb57088625f79465e554fa1757b4f5e595541a05a3eb75e8239------------------61991b53408e7a759b2e5912------------------2d56114e41716f52c53e5432------------------54791e6b58b2432c96573cb3694dc2403680674cbe5b3eb647309bd59f5865466f49295f46276246255d674979cc9e5e"+
+  ";Xcb6a44be754caf5c2db16a41af6131b75d32b4553198421e974220ae5328703825ad552ba84c24903b1b95411f9b4523------------------a44c24903b1b98401e783e27------------------8b4124903c1d9b4421a74d22------------------9f431b923b1d9d4220a74b22b95426a0512ab757279f401a963d1b9b411da94a20b85327b75324b854278f3210903918"+
+  ";r844d69e12f2ede6667e35d5ee15a5ada2f2ec8292ae42f30e34544e46c6de46563e36261dc4241e52d2cb70b08c2312dbc3b39be3b3ac53f3ebc2c28bc1110a31514c82620c81410c61410c61410b5100caf0c098288b1af0c08c0120ec4120ec1130fb10c08ad626e859bc77e2633c82826bf100bc01310a3242a879ac8849bc68698c89b191ac10e0bb70c098d97c2889ac8"+
+  ";b076ae90352d21279e91f7de60b7ae60b4ec80c69d50761f40b70e90876fe1382fc0478f9186aed0163f00b5de9016cfc------------------026bfa025ff21551bf12439b------------------0c367c1052d50c5cdf0569ec------------------0661d4025ceb0c5ceb016af90771eb04336c076cdf006bfb055cec0753de0065f80071fe0077fe0171ff0066f60255e7"+
+  ";g94a8db8fa7d527c92d58e44d21d81f10c4136ca99c8ca8d022963110c71527b5321ed7250cc61303a10212bb1a1acd24------------------0abd1400960107b80e0a7c1d------------------08691517ce2004b41008c111------------------0ac81601b609078c1300a50b22c02a118b1d04c70d01c20700ac058ca1d0487d6b21c72709931504ad0e06ad11018b06"+
+  ";y95a8d8fdc730ffc80fffc50bffb40ced9c239da6c3e7c265fdd911f2c309c0831bf09a0efeb518e89e21ea9f0cfabf1b------------------e58a08e38509feb510b39921------------------efa30bf99c07ffae0ffdd10a------------------ffaa01f79c03fea20dfec703ffdc11ccb626fdb404fca402ec8e02f79211fab600f9bd04f9c31df3b808f6ac01ec9201"+
+  ";?d9641efc8536fed942f8f05bfee147f98435dc651dcc5b15ffb0138cab7f68b8e36ab1d0fbb908d25b0ef6a31cf9b91a------------------f4c50fbd510fcf7114b1731f------------------db8d11bd4f14a04721ac4a08------------------b24301b14b257a29099339179e3b17592718973d17983813943f14844931e69f19f6c616fcee1af6cb16d7900e733e29";
+ // Accepted distance for each example above. Logs are close to the brown room wall, and TNT is close
+ // to logs, so those need tighter limits than the detailed light ball.
+ private static final double[] READY_LIMIT={50,50,50,42,55,40,24,45,60,60,50,40};
  static final Shapes ready=new Shapes();
  static{ready.load(READY);}
  static final class Shape {
@@ -31,8 +40,12 @@ final class Shapes {
   return best;
  }
  // Zero means that no registered example is close enough.
- char find(float[] f){return find(f,MATCH);}
- private char find(float[] f,double limit){Shape s=nearest(f,limit);return s==null?0:s.kind;}
+ char find(float[] f){Shape s=nearest(f,MATCH);return s==null?0:s.kind;}
+ // Measured examples go first: a label saved on the wrong cell must not turn a red block into a light ball.
+ static char known(float[] f){
+  Shape s=ready.nearest(f,99);
+  return s==null||Logic.dist(f,s.data)>=READY_LIMIT[ready.list.indexOf(s)]?0:s.kind;
+ }
  // The latest label wins for the same picture. Other examples of a kind stay, up to LIMIT.
  void add(char kind,float[] f){
   list.removeIf(s->Logic.dist(f,s.data)<SAME);
@@ -68,7 +81,7 @@ final class Shapes {
  char[] read(float[][] samples,char[] base){
   char[] board=new char[samples.length];boolean[] fixed=new boolean[board.length];
   for(int i=0;i<board.length;i++){
-   char k=find(samples[i]);if(k==0)k=ready.find(samples[i],READY_MATCH);
+   char k=known(samples[i]);if(k==0)k=find(samples[i]);
    if(k!=0){board[i]=k;fixed[i]=true;continue;}
    if(base!=null)board[i]=base[i];
    else{int c=Logic.color(samples[i]);board[i]=c<0?'?':Logic.codes.charAt(c);}
