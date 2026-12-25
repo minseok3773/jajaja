@@ -9,7 +9,12 @@ final class Mouse implements BluetoothProfile.ServiceListener {
  BluetoothAdapter adapter;BluetoothHidDevice hid;BluetoothDevice phone;
  boolean registered,opened,pending,active,down;
  int job,sent,failed;
- static final byte[] DESC={5,1,9,2,(byte)161,1,(byte)133,1,9,1,(byte)161,0,
+ // Report ID 2 is the boot-protocol mouse. Using it in the descriptor too keeps one report valid
+ // whichever protocol the phone selects. ID 1 would be read as a keyboard in boot mode.
+ static final byte ID=2;
+ int protocol=-1,asked;
+ String detail(){return "진단 "+(protocol<0?"요청 없음":protocol==0?"부트":"리포트")+" · 문의 "+asked+"회 · 전송 "+sent+"/"+(sent+failed);}
+ static final byte[] DESC={5,1,9,2,(byte)161,1,(byte)133,ID,9,1,(byte)161,0,
   5,9,25,1,41,3,21,0,37,1,117,1,(byte)149,3,(byte)129,2,117,5,(byte)149,1,(byte)129,1,
   5,1,9,48,9,49,21,(byte)129,37,127,117,8,(byte)149,2,(byte)129,6,(byte)192,(byte)192};
  Mouse(Main a){this.a=a;BluetoothManager bm=a.getSystemService(BluetoothManager.class);adapter=bm==null?null:bm.getAdapter();}
@@ -40,14 +45,16 @@ final class Mouse implements BluetoothProfile.ServiceListener {
     public void onConnectionStateChanged(BluetoothDevice d,int state){
      if(state==BluetoothProfile.STATE_CONNECTED){
       if(phone!=null&&!phone.equals(d)){if(hid!=null)hid.disconnect(d);return;}
-      phone=d;a.off("마우스 연결됨 · 아이폰 포인터를 확인한 후 Wi-Fi를 누르세요.");a.btUpdate();a.eye.invalidate();
+      phone=d;asked=0;a.off("마우스 연결됨 · 아이폰 포인터를 확인한 후 Wi-Fi를 누르세요.");a.btUpdate();a.eye.invalidate();
      }else if(state==BluetoothProfile.STATE_DISCONNECTED&&d.equals(phone))lost("연결이 끊겨 중지했습니다.");
     }
     public void onGetReport(BluetoothDevice d,byte type,byte id,int size){
      if(hid==null)return;
-     if(id==1||id==0)hid.replyReport(d,type,(byte)1,new byte[]{(byte)(down?1:0),0,0});
+     asked++;
+     if(id==ID||id==0)hid.replyReport(d,type,ID,new byte[]{(byte)(down?1:0),0,0});
      else hid.reportError(d,BluetoothHidDevice.ERROR_RSP_INVALID_RPT_ID);
     }
+    public void onSetProtocol(BluetoothDevice d,byte value){protocol=value;}
     public void onSetReport(BluetoothDevice d,byte type,byte id,byte[] data){
      if(hid!=null)hid.reportError(d,BluetoothHidDevice.ERROR_RSP_SUCCESS);
     }
@@ -58,7 +65,7 @@ final class Mouse implements BluetoothProfile.ServiceListener {
  }
  boolean ready(){return registered&&hid!=null&&phone!=null;}
  boolean report(int buttons,int x,int y){
-  try{if(ready()&&hid.sendReport(phone,1,new byte[]{(byte)buttons,(byte)x,(byte)y})){sent++;down=buttons!=0;return true;}}catch(Exception ignored){}
+  try{if(ready()&&hid.sendReport(phone,ID,new byte[]{(byte)buttons,(byte)x,(byte)y})){sent++;down=buttons!=0;return true;}}catch(Exception ignored){}
   failed++;
   return false;
  }

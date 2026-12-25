@@ -208,14 +208,16 @@ public class Main extends Activity {
    if(!dlg.isShowing()||isDestroyed())return;
    if(mouse.active){state.postDelayed(this,300);return;}
    state.setText(mouse.failed>0||!mouse.ready()?"신호를 보내지 못했습니다. 연결이 끊겼을 수 있습니다. 보낸 신호 "+mouse.sent+"개":"신호 "+mouse.sent+"개를 모두 보냈습니다. 아이폰에서 움직였나요?");
+   state.append("\n"+mouse.detail());
    yes.setVisibility(mouse.failed>0?View.GONE:View.VISIBLE);no.setVisibility(View.VISIBLE);
   }},400);
  }
  void pointerHelp(){
   LinearLayout l=col();
   for(String s:new String[]{"1   AssistiveTouch 켜기","아이폰 설정 › 손쉬운 사용 › 터치 › AssistiveTouch를 켭니다. 꺼져 있으면 포인터가 나오지 않습니다.",
-   "2   양쪽에서 연결 지우기","아이폰 설정 › Bluetooth에서 갤럭시 이름 옆 ⓘ를 누르고 이 기기 지우기를 선택합니다. 갤럭시의 블루투스 설정에서도 아이폰을 등록 해제합니다. 마우스가 아닌 일반 기기로 저장되어 있으면 연결됨으로 나와도 움직이지 않을 수 있습니다.",
-   "3   매치파일럿에서 다시 연결하기","아이폰의 Bluetooth 화면을 열어 둔 채 매치파일럿에서 연결 › 갤럭시에서 아이폰 찾기를 누릅니다. 번호가 같으면 양쪽에서 승인한 뒤 움직임 시험을 다시 하세요."})
+   "2   마우스로 인식됐는지 보기","AssistiveTouch 화면을 아래로 내려 기기 메뉴를 엽니다. 연결된 기기에 갤럭시가 없으면 아이폰이 마우스로 받아들이지 않은 상태입니다.",
+   "3   양쪽에서 연결 지우기","앱에서 마우스 신호 방식이 바뀌면 반드시 필요합니다. 아이폰 설정 › Bluetooth에서 갤럭시 이름 옆 ⓘ를 누르고 이 기기 지우기를 선택합니다. 갤럭시의 블루투스 설정에서도 아이폰을 등록 해제합니다. 마우스가 아닌 일반 기기로 저장되어 있으면 연결됨으로 나와도 움직이지 않을 수 있습니다.",
+   "4   매치파일럿에서 다시 연결하기","아이폰의 Bluetooth 화면을 열어 둔 채 매치파일럿에서 연결 › 갤럭시에서 아이폰 찾기를 누릅니다. 번호가 같으면 양쪽에서 승인한 뒤 움직임 시험을 다시 하세요."})
    l.addView(label(s,s.length()<20?17:15,s.length()<20?MINT:WHITE));
   l.addView(btn("갤럭시 블루투스 설정 열기",PANEL,()->startActivity(new Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS))));
   dialog("포인터가 움직이지 않을 때",l);
