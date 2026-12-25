@@ -194,23 +194,36 @@ public class Main extends Activity {
  void pointerTest(){
   if(!mouse.ready()){need("블루투스 마우스가 연결되지 않았습니다","먼저 아이폰과 연결해야 합니다.","연결하기",this::connect);return;}
   if(mouse.active)return;
-  halt("아이폰 화면을 보세요. 클릭 없이 포인터만 움직입니다.");
-  LinearLayout l=col();TextView state=label("아이폰을 보세요. 작은 동그라미가 네모를 세 번 그립니다. 클릭은 하지 않습니다.",17,WHITE);l.addView(state);
-  l.addView(label("화면 가장자리에 늘 떠 있는 큰 반투명 버튼은 AssistiveTouch 메뉴입니다. 움직이는 포인터는 그것과 다른 작은 동그라미입니다.",15,MUTED));
-  Button yes=btn("움직였어요",MINT,()->{}),no=btn("안 움직였어요",PANEL,()->{});
-  yes.setVisibility(View.GONE);no.setVisibility(View.GONE);l.addView(yes);l.addView(no);
+  halt("아이폰 화면을 보세요.");
+  LinearLayout l=col();
+  l.addView(label("1   손으로 움직여 보기",17,MINT));
+  l.addView(label("아래 칸을 손가락으로 문지르면서 아이폰의 작은 동그라미를 보세요.",15,WHITE));
+  TextView pad=label("여기를 문지르세요",17,MUTED);pad.setGravity(Gravity.CENTER);pad.setBackground(bg(PANEL));
+  l.addView(pad,new LinearLayout.LayoutParams(-1,dp(170)));
+  float[] at=new float[4]; // last x, last y, waiting x, waiting y
+  pad.setOnTouchListener((v,e)->{
+   v.getParent().requestDisallowInterceptTouchEvent(true);
+   if(e.getActionMasked()==MotionEvent.ACTION_MOVE){
+    at[2]+=(e.getX()-at[0])*1.2f;at[3]+=(e.getY()-at[1])*1.2f;
+    int x=(int)at[2],y=(int)at[3];
+    if(x!=0||y!=0){mouse.nudge(0,x,y);at[2]-=x;at[3]-=y;}
+   }
+   at[0]=e.getX();at[1]=e.getY();return true;
+  });
+  l.addView(label("2   자동으로 좌우 움직이기",17,MINT));
+  LinearLayout r=row();
+  share(r,btn("천천히",PANEL,()->mouse.sway(8,18,()->{})),1);
+  share(r,btn("보통",PANEL,()->mouse.sway(20,18,()->{})),1);
+  share(r,btn("크게",PANEL,()->mouse.sway(60,30,()->{})),1);l.addView(r);
+  TextView state=label("",14,MINT);l.addView(state);
+  l.addView(btn("안 움직일 때 확인할 것",PANEL,this::pointerHelp));
   AlertDialog dlg=dialog("포인터 움직임 시험",l);
-  yes.setOnClickListener(v->{dlg.dismiss();say("포인터가 움직입니다. 포인터에서 두 위치를 맞추세요.");});
-  no.setOnClickListener(v->{dlg.dismiss();pointerHelp();});
   dlg.setOnDismissListener(d->mouse.cancel());
-  mouse.square(()->{});
-  state.postDelayed(new Runnable(){public void run(){
+  state.post(new Runnable(){public void run(){
    if(!dlg.isShowing()||isDestroyed())return;
-   if(mouse.active){state.postDelayed(this,300);return;}
-   state.setText(mouse.failed>0||!mouse.ready()?"신호를 보내지 못했습니다. 연결이 끊겼을 수 있습니다. 보낸 신호 "+mouse.sent+"개":"신호 "+mouse.sent+"개를 모두 보냈습니다. 아이폰에서 움직였나요?");
-   state.append("\n"+mouse.detail());
-   yes.setVisibility(mouse.failed>0?View.GONE:View.VISIBLE);no.setVisibility(View.VISIBLE);
-  }},400);
+   state.setText((mouse.ready()?"연결됨":"연결 끊김")+(mouse.active?" · 움직이는 중":"")+"\n"+mouse.detail());
+   state.postDelayed(this,300);
+  }});
  }
  void pointerHelp(){
   LinearLayout l=col();

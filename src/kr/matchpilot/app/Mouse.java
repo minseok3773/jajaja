@@ -12,8 +12,8 @@ final class Mouse implements BluetoothProfile.ServiceListener {
  // Report ID 2 is the boot-protocol mouse. Using it in the descriptor too keeps one report valid
  // whichever protocol the phone selects. ID 1 would be read as a keyboard in boot mode.
  static final byte ID=2;
- int protocol=-1,asked;
- String detail(){return "진단 "+(protocol<0?"요청 없음":protocol==0?"부트":"리포트")+" · 문의 "+asked+"회 · 전송 "+sent+"/"+(sent+failed);}
+ int protocol=-1,asked,joins,drops,moved;
+ String detail(){return "진단 "+(protocol<0?"요청 없음":protocol==0?"부트":"리포트")+" · 문의 "+asked+"회 · 연결 "+joins+" · 끊김 "+drops+" · 전송 "+sent+" · 실패 "+failed+" · 손 "+moved;}
  static final byte[] DESC={5,1,9,2,(byte)161,1,(byte)133,ID,9,1,(byte)161,0,
   5,9,25,1,41,3,21,0,37,1,117,1,(byte)149,3,(byte)129,2,117,5,(byte)149,1,(byte)129,1,
   5,1,9,48,9,49,21,(byte)129,37,127,117,8,(byte)149,2,(byte)129,6,(byte)192,(byte)192};
@@ -45,8 +45,9 @@ final class Mouse implements BluetoothProfile.ServiceListener {
     public void onConnectionStateChanged(BluetoothDevice d,int state){
      if(state==BluetoothProfile.STATE_CONNECTED){
       if(phone!=null&&!phone.equals(d)){if(hid!=null)hid.disconnect(d);return;}
-      phone=d;asked=0;a.off("마우스 연결됨 · 아이폰 포인터를 확인한 후 Wi-Fi를 누르세요.");a.btUpdate();a.eye.invalidate();
-     }else if(state==BluetoothProfile.STATE_DISCONNECTED&&d.equals(phone))lost("연결이 끊겨 중지했습니다.");
+      if(phone==null)joins++;
+      phone=d;a.off("마우스 연결됨 · 아이폰 포인터를 확인한 후 Wi-Fi를 누르세요.");a.btUpdate();a.eye.invalidate();
+     }else if(state==BluetoothProfile.STATE_DISCONNECTED&&d.equals(phone)){drops++;lost("연결이 끊겨 중지했습니다.");}
     }
     public void onGetReport(BluetoothDevice d,byte type,byte id,int size){
      if(hid==null)return;
@@ -88,14 +89,17 @@ final class Mouse implements BluetoothProfile.ServiceListener {
   }
   send(q,done);
  }
- // A slow square without any click, large enough to notice on the phone.
- void square(Runnable done){
+ // Left and right only, without going to a corner first. Step and interval show what the phone accepts.
+ void sway(int step,int wait,Runnable done){
   if(!ready()||active)return;
   ArrayList<int[]> q=new ArrayList<>();
-  for(int i=0;i<18;i++)q.add(new int[]{0,-110,-110,17});
-  q.add(new int[]{0,0,0,250});axis(q,96,true,0);axis(q,200,false,0);
-  for(int i=0;i<3;i++){axis(q,160,true,0);axis(q,160,false,0);axis(q,-160,true,0);axis(q,-160,false,0);}
+  for(int i=0;i<4;i++)for(int side=1;side>=-1;side-=2)for(int n=0;n<Math.max(1,240/step);n++)q.add(new int[]{0,side*step,0,wait});
   send(q,done);
+ }
+ // Direct finger movement from the test window.
+ void nudge(int button,int x,int y){
+  if(active)return;
+  if(report(button,Math.max(-127,Math.min(127,x)),Math.max(-127,Math.min(127,y))))moved++;
  }
  void send(ArrayList<int[]> q,Runnable done){
   int token=++job;active=true;sent=failed=0;
