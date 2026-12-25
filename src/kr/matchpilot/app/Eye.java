@@ -9,7 +9,7 @@ final class Eye extends View implements TextureView.SurfaceTextureListener {
  Receiver rx;long prev;
  final int W=396,H=792;final Bitmap sample=Bitmap.createBitmap(W,H,Bitmap.Config.ARGB_8888);
  final int[] pixels=new int[W*H];
- boolean auto=true;
+ boolean auto=true,cut;
  final Locator locator=new Locator(W,H);
  final Locator.Tracker tracker=new Locator.Tracker();
  Locator.Grid previous;
@@ -40,7 +40,7 @@ final class Eye extends View implements TextureView.SurfaceTextureListener {
   if(rx==null)return;
   rx.shutdown();rx=null;
   if(a.play!=null)a.off("화면 공유가 중지되었습니다.");
-  clearGrid();a.info();a.lastFrame=prev=0;sample.eraseColor(Main.BG);Arrays.fill(pixels,0);
+  cut=false;clearGrid();a.info();a.lastFrame=prev=0;sample.eraseColor(Main.BG);Arrays.fill(pixels,0);
   a.pane.setSize(null);a.showOriginal(false);
   invalidate();
  }
@@ -52,6 +52,7 @@ final class Eye extends View implements TextureView.SurfaceTextureListener {
   try{
    if(view.getBitmap(sample)==null)return;
    sample.getPixels(pixels,0,W,0,0,W,H);prev=t;
+   boolean now=a.pane.size!=null&&a.pane.size.maybeCut(pixels,W,H);if(now!=cut){cut=now;a.updateSize();}
    if(a.original){a.lastFrame=t;invalidate();return;}
    Locator.Grid detected=null;
    if(auto){

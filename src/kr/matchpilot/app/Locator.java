@@ -112,6 +112,49 @@ final class Locator {
   float fx=(d.x-x)/u,fy=(d.y-y)/v;
   return Math.abs(fx-Math.round(fx))<.145&&Math.abs(fy-Math.round(fy))<.145;
  }
+ static int gap(int a,int b){
+  return Math.max(Math.abs((a>>16&255)-(b>>16&255)),Math.max(Math.abs((a>>8&255)-(b>>8&255)),Math.abs((a&255)-(b&255))));
+ }
+ int pixel(int[] p,float x,float y){
+  int i=(int)x,j=(int)y;return x<0||y<0||i>=w||j>=h?-1:p[j*w+i]&0xffffff;
+ }
+ // A board cell shows the tile colour in its corners and something else inside.
+ boolean tile(int[] p,float x,float y,float u,float v,int floor){
+  int n=0;
+  for(int k=0;k<4;k++){int c=pixel(p,x+u*(k%2==0?-.43f:.43f),y+v*(k<2?-.43f:.43f));if(c>=0&&gap(c,floor)<30)n++;}
+  if(n<4)return false;
+  n=0;
+  for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){int c=pixel(p,x+u*i*.15f,y+v*j*.15f);if(c>=0&&gap(c,floor)>60)n++;}
+  return n>=5;
+ }
+ int floor(int[] p,ArrayList<Dot> good,float x,float y,float u,float v){
+  int[][] c=new int[3][good.size()*4];int n=0;
+  for(Dot d:good)if(aligns(d,x,y,u,v)){
+   float cx=x+index(d.x,x,u)*u,cy=y+index(d.y,y,v)*v;
+   for(int k=0;k<4;k++){
+    int q=pixel(p,cx+u*(k%2==0?-.43f:.43f),cy+v*(k<2?-.43f:.43f));if(q<0)continue;
+    for(int z=0;z<3;z++)c[z][n]=q>>(16-8*z)&255;n++;
+   }
+  }
+  int out=0;for(int z=0;z<3;z++){Arrays.sort(c[z],0,n);out=out<<8|c[z][n/2];}
+  return out;
+ }
+ // Lines made mostly of power pieces have too few plain blocks to be counted by colour alone.
+ int[] extend(int[] p,float x,float y,float u,float v,int floor,int l,int r,int t,int b){
+  for(boolean grown=true;grown;){
+   grown=false;
+   for(int side=0;side<4;side++){
+    boolean row=side<2;if((row?b-t:r-l)+1>=14)continue;
+    int line=side==0?t-1:side==1?b+1:side==2?l-1:r+1,n=0;
+    for(int k=row?l:t;k<=(row?r:b);k++)
+     if(tile(p,x+((row?k:line)-64)*u,y+((row?line:k)-64)*v,u,v,floor))n++;
+    if(n<2)continue;
+    if(side==0)t--;else if(side==1)b++;else if(side==2)l--;else r++;
+    grown=true;
+   }
+  }
+  return new int[]{l,r,t,b};
+ }
  Grid locate(int[] pixels){
   blobs(pixels);
   if(dots.size()<9||dots.size()>235)return null;
@@ -145,6 +188,9 @@ final class Locator {
    if(nx[i]>=2){l=Math.min(l,i);r=Math.max(r,i);}
    if(ny[i]>=2){t=Math.min(t,i);b=Math.max(b,i);}
   }
+  if(r-l<3||b-t<3)return null;
+  int[] edge=extend(pixels,x,y,u,v,floor(pixels,good,x,y,u,v),l,r,t,b);
+  l=edge[0];r=edge[1];t=edge[2];b=edge[3];
   int cols=r-l+1,rows=b-t+1;
   if(cols<4||rows<4||cols>14||rows>14)return null;
   float left=x+(l-64.5f)*u,top=y+(t-64.5f)*v;

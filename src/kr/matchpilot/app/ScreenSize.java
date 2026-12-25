@@ -4,6 +4,18 @@ package kr.matchpilot.app;
 final class ScreenSize {
  final int w,h;
  ScreenSize(int w,int h){this.w=w;this.h=h;}
+ // Phones without a home button are much taller than 9:16. A full 9:16 picture without side bars
+ // therefore usually lost its top and bottom in the sending app. This is only a hint.
+ boolean maybeCut(int[] p,int cols,int rows){
+  if(w<=0||h<=0||(double)w/h<.52)return false;
+  int[] at={2,cols-3};
+  for(int x:at){
+   int dark=0,n=0;
+   for(int y=rows/20;y<rows*19/20;y+=4){int c=p[y*cols+x];n++;if((c>>16&255)<20&&(c>>8&255)<20&&(c&255)<20)dark++;}
+   if(dark>n*.9)return false;
+  }
+  return true;
+ }
  ScreenSize fit(int width,int height){
   if(width<=0||height<=0||w<=0||h<=0)return new ScreenSize(0,0);
   double ratio=Math.min((double)width/w,(double)height/h);

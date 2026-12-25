@@ -6,6 +6,16 @@ final class Shapes {
  static final int SIZE=147,LIMIT=4;
  static final double MATCH=30,SAME=12;
  private static final String HEADER="1";
+ // Ready-made examples measured on one received frame: rocket across, rocket down, propeller, TNT.
+ // The middle of the TNT was hidden by the app's own marker, so "--" leaves those points out.
+ private static final String READY=
+  "1;R7585b7d3b254dca1158f8fb6ae7f51e6b41e6e7ab74b56a3e4c846c7920cd42e30c34e1ee8cd13545ca37883cce5c92ebf7b09d42b34c8452de8d305717ac58b91cfe6ca28bf6c07e6555ac0462be8d9058088d3525ca1de981ec1670a9f0a0db4321bde9b03444c9428356cd48228c95f0a950708b13613e8810828307053628aa9612bb759067e89ae7d4f38cb620846517b"+
+  ";R7b88bd5a659c7e87bf646caa5e68aa495596445583a57951ac8856ac9159a99a4fab9058b09558b08b56af6b2fdc8012e3910fe3af12e5b01fddab19c988228698c3cb262bc32626e35e66ad0e10ac090a9495bacc7b3ada6225c54a1fcf592bbf4214ce5722ce8227a66430de8a14e69d0ee7c00ce5ba0ce5bc1bbf85215e6a962830602f376a5e669d4a5588424d847884af"+
+  ";P9398a8bc7c13e8ac1c8b422f42529829357e8798c8981717a71222e2be1b35408743529e263672ca903aeacd3bebda33eadb2a4c569a213070222f6bb66c328a3d07e8d7349b1e26e9dd42d8c75ae1d572d7b12c80787feae13ac52f48d88060e6b21d942c1eae3221737fa2c3870de9e14bd1902cad6503e6b71acb68408495c2553f2e935207a86902c4860f975303a65f02"+
+  ";Tb30e09fff8a7f4df7b9f5224f1b170c55a33a30a03c2170df7d292a6642ee95b4eea3f39cf312cbb1710bc14099e261e------------------a4221bb3130ff39218a78221------------------83651cf39115ff8c1cd38d1d------------------50302efd8d1cb02b07ed8b2a9974454644239d8046f59b2da42705d62214ba312dde2013ee2c17d71e1abf2e2ec51e1b";
+ static final double READY_MATCH=40;
+ static final Shapes ready=new Shapes();
+ static{ready.load(READY);}
  static final class Shape {
   final char kind;final float[] data;
   Shape(char kind,float[] data){this.kind=kind;this.data=data;}
@@ -13,13 +23,14 @@ final class Shapes {
  final ArrayList<Shape> list=new ArrayList<>();
  int size(){return list.size();}
  void clear(){list.clear();}
- private Shape nearest(float[] f){
-  Shape best=null;double low=MATCH;
+ private Shape nearest(float[] f,double low){
+  Shape best=null;
   for(Shape s:list){double d=Logic.dist(f,s.data);if(d<low){low=d;best=s;}}
   return best;
  }
  // Zero means that no registered example is close enough.
- char find(float[] f){Shape s=nearest(f);return s==null?0:s.kind;}
+ char find(float[] f){return find(f,MATCH);}
+ private char find(float[] f,double limit){Shape s=nearest(f,limit);return s==null?0:s.kind;}
  // The latest label wins for the same picture. Other examples of a kind stay, up to LIMIT.
  void add(char kind,float[] f){
   list.removeIf(s->Logic.dist(f,s.data)<SAME);
@@ -45,6 +56,7 @@ final class Shapes {
    String p=parts[i];if(p.length()!=1+SIZE*2||Logic.codes.indexOf(p.charAt(0))<0)continue;
    float[] f=new float[SIZE];boolean ok=true;
    for(int n=0;n<SIZE&&ok;n++){
+    if(p.startsWith("--",1+n*2)){f[n]=Float.NaN;continue;}
     int a=Character.digit(p.charAt(1+n*2),16),b=Character.digit(p.charAt(2+n*2),16);
     ok=a>=0&&b>=0;f[n]=a*16+b;
    }
@@ -54,7 +66,7 @@ final class Shapes {
  char[] read(float[][] samples,char[] base){
   char[] board=new char[samples.length];boolean[] fixed=new boolean[board.length];
   for(int i=0;i<board.length;i++){
-   char k=find(samples[i]);
+   char k=find(samples[i]);if(k==0)k=ready.find(samples[i],READY_MATCH);
    if(k!=0){board[i]=k;fixed[i]=true;continue;}
    if(base!=null)board[i]=base[i];
    else{int c=Logic.color(samples[i]);board[i]=c<0?'?':Logic.codes.charAt(c);}

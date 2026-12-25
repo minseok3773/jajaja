@@ -3,7 +3,14 @@ import java.nio.file.*;
 import java.util.*;
 class ScreenCheck {
  static void check(boolean ok){if(!ok)throw new AssertionError();}
- public static void main(String[] args)throws Exception{
+ static void cut(){
+  int[] p=new int[396*792];java.util.Arrays.fill(p,0x803020);
+  if(!new ScreenSize(720,1280).maybeCut(p,396,792)||new ScreenSize(1170,2532).maybeCut(p,396,792))throw new AssertionError("cut");
+  for(int y=0;y<792;y++)for(int x=0;x<35;x++)p[y*396+x]=p[y*396+395-x]=0x050505;
+  if(new ScreenSize(720,1280).maybeCut(p,396,792))throw new AssertionError("bars");
+  System.out.println("PASS cut picture hint");
+ }
+ public static void main(String[] args)throws Exception{cut();
   for(String arg:args){
    byte[] data=Files.readAllBytes(Paths.get(arg));int start=-1;
    for(int i=0;i+5<data.length;i++)if(data[i]==0&&data[i+1]==0&&data[i+2]==0&&data[i+3]==1&&(data[i+4]&31)==7){start=i;break;}

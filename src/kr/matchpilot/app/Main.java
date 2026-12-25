@@ -25,8 +25,9 @@ public class Main extends Activity {
  boolean original;
  void updateSize(){
   ScreenSize s=pane.size;
-  if(s==null){dimensions.setText("영상 대기 중");return;}
-  dimensions.setText("수신 원본  "+s.w+" × "+s.h+"   ·   화면에 맞춤");
+  if(s==null){dimensions.setText("영상 대기 중");originalButton.setText(original?"돌아가기":"원본 보기");return;}
+  dimensions.setText("수신 원본  "+s.w+" × "+s.h+(eye.cut?"\n위아래가 잘려서 들어오는 영상일 수 있습니다. 아이폰 송출 앱에서 전체 화면 맞춤을 확인하세요.":"   ·   화면에 맞춤"));
+  originalButton.setText(original?"돌아가기":eye.cut?"잘림 확인":"원본 보기");
  }
  void toggleOriginal(){
   if(!original&&(eye.rx==null||eye.prev==0||pane.size==null)){toast("아이폰 화면이 연결되면 원본을 볼 수 있습니다.");return;}
@@ -36,7 +37,6 @@ public class Main extends Activity {
  void showOriginal(boolean show){
   if(show==original)return;
   original=show;eye.clearGrid();info();
-  originalButton.setText(show?"돌아가기":"원본 보기");
   originalButton.setTextColor(show?BG:WHITE);originalButton.setBackground(bg(show?MINT:PANEL));
   controls.setVisibility(show?View.GONE:View.VISIBLE);
   dimensions.setVisibility(show?View.VISIBLE:View.GONE);updateSize();
@@ -161,12 +161,12 @@ public class Main extends Activity {
 
   LinearLayout l=col();
   for(String s:new String[]{"아이폰은 화면을 보내고 갤럭시는 블루투스 마우스 역할을 합니다. 이 앱은 시험판입니다. 자동 플레이는 운영사 제재 대상이 될 수 있습니다.",
-  "게임 위아래가 잘릴 때","원본 보기는 수신한 영상 전체를 회색 테두리 안에 표시합니다. 원본에서도 상단이나 하단이 빠지면 아이폰 송출 화면을 확인하세요. 이미 잘려서 전송된 부분은 복원할 수 없습니다.",
+  "게임 위아래가 잘릴 때","원본 보기는 수신한 영상 전체를 회색 테두리 안에 표시합니다. 원본에서도 상단이나 하단이 빠지면 아이폰 송출 화면을 확인하세요. 이미 잘려서 전송된 부분은 복원할 수 없습니다. 버튼이 잘림 확인으로 바뀌면 홈 버튼 없는 아이폰의 화면보다 짧은 영상이 들어온다는 뜻입니다.",
   "아이폰 송출 설정","화면 맞춤 옵션이 있으면 전체가 보이게 조정하세요. PRISM Live Studio에서는 스크린캐스트 › 화면 설정 › 장면 편집에서 세로 방향을 선택하고 화면 전체를 방송 영역 안에 넣으세요. 양쪽에 여백이 있어도 됩니다. 내 갤럭시의 Custom RTMP만 선택하세요.",
   "1   연결","아이폰에서 AssistiveTouch를 켠 다음 설정 첫 화면의 Bluetooth 메뉴로 돌아오세요. 갤럭시에서 연결 › 갤럭시에서 아이폰 찾기를 눌러 내 아이폰을 선택합니다. 번호가 일치하면 양쪽에서 승인하세요.",
   "2   Wi-Fi 화면 공유","개인 Wi-Fi에 두 기기를 연결하고 이 앱의 Wi-Fi › 수신 시작을 누르세요. 아이폰의 ScreenStream 앱에서 Custom RTMP를 선택하고 Wi-Fi를 다시 눌러 주소와 키 보기를 선택한 뒤 입력하세요. 다른 방송 대상은 끄세요. 마이크는 끄고 세로 H.264로 화면 방송을 시작하세요. 방송 중 기기 전체 화면이 전달됩니다.",
   "3   전체 화면 자동 인식","아이폰에서 게임을 열면 전체 화면에서 블록 간격과 위치를 찾습니다. 민트색 격자와 블록 중심을 확인하세요. ?는 제외합니다. 판이 가려지거나 일부만 잡히면 격자 › 수동 설정을 이용하세요.",
-  "4   블록과 포인터","특수 블록 또는 잘못 인식한 칸을 눌러 모양을 등록하세요. L 라이트볼 · T TNT · P 프로펠러 · R 로켓 · X 목표. 종류마다 최근 예시 4개까지 저장하며 앱을 다시 열어도 유지합니다. 로켓처럼 방향이나 색이 다른 모양은 각각 등록하세요. 같은 색 블록과 모양이 크게 다른 칸은 ?로 제외합니다.",
+  "4   블록과 포인터","특수 블록 또는 잘못 인식한 칸을 눌러 모양을 등록하세요. L 라이트볼 · T TNT · P 프로펠러 · R 로켓 · X 목표. 종류마다 최근 예시 4개까지 저장하며 앱을 다시 열어도 유지합니다. 로켓처럼 방향이나 색이 다른 모양은 각각 등록하세요. 로켓·TNT·프로펠러는 기본 모양이 들어 있어 자동으로 구분하며, 라이트볼은 직접 등록하세요. 같은 색 블록과 모양이 크게 다른 칸은 ?로 제외합니다.",
   "포인터에서 표시한 두 칸의 중심을 직접 확인합니다. 한 수를 먼저 시험한 뒤 자동 플레이를 누르세요. 같은 연결에서 판이 바뀌면 격자와 포인터 위치를 확인하고 다시 시작하세요.",
   "5   멈추기","중지 또는 공기계 음량 버튼으로 멈춥니다. 화면 방송은 아이폰에서 따로 종료하세요. 광고나 골드 사용은 아이폰에서 직접 진행하세요. 공기계는 광고를 재생하거나 골드를 결제하지 않습니다. 화면 오인식에 대비해 지켜보며 사용하세요."})
    l.addView(label(s,s.length()<20?18:15,s.length()<20?MINT:WHITE));

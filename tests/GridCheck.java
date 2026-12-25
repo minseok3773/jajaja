@@ -34,6 +34,19 @@ class GridCheck{
   }
   check(!t.see(null)&&t.lock==null);
   for(int w=4;w<=14;w++)for(int h=4;h<=14;h++)make(w,h,8,75,Math.min(380/w,625/h),Math.min(420/w,700/h));
+  // A narrow line of striped power pieces belongs to the board when its cells show the tile colour.
+  for(int side=0;side<2;side++){
+   Arrays.fill(p,0x553020);
+   for(int i=0;i<63;i++){
+    int row=i/9,col=i%9,x=4+col*43,y=300+row*48;boolean power=row==(side==0?0:6);
+    if(power&&(col<2||col>6))continue;
+    for(int j=y;j<y+48;j++)Arrays.fill(p,j*396+x,j*396+x+43,0x94a7d9);
+    for(int j=y+7;j<y+41;j++)for(int k=x+6;k<x+37;k++)p[j*396+k]=!power?colors[(row+col)%4]:(k/3)%2==0?0xf0c030:0x303878;
+   }
+   Locator.Grid g=loc.locate(p);
+   check(g!=null&&g.cols==9&&g.rows==7&&Math.abs(g.top*792-300)<1&&Math.abs(g.left*396-4)<1);
+   for(int i=0;i<9;i++)check(g.base[(side==0?0:54)+i]=='?');
+  }
   Arrays.fill(p,0xd72531);check(loc.locate(p)==null);
   Random r=new Random(2);
   for(int i=0;i<p.length;i++)p[i]=r.nextInt();check(loc.locate(p)==null);

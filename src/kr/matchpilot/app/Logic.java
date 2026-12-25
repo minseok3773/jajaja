@@ -21,7 +21,11 @@ final class Logic {
    for(int n=0;n<5;n++)if(counts[n]*6>=data.length&&counts[n]>=good*.77)return n;
    return -1;
  }
- static double dist(float[] a,float[] b){double d=0;for(int i=0;i<a.length;i++){double v=a[i]-b[i];d+=v*v;}return Math.sqrt(d/a.length);}
+ static double dist(float[] a,float[] b){
+  double d=0;int n=0;
+  for(int i=0;i<a.length;i++){double v=a[i]-b[i];if(v!=v)continue;d+=v*v;n++;}
+  return n==0?Double.MAX_VALUE:Math.sqrt(d/n);
+ }
  static class Move {
   int a,b,id,rank,score;Move(int a,int b,int id,int rank,int score){this.a=a;this.b=b;this.id=id;this.rank=rank;this.score=score;}
  }
