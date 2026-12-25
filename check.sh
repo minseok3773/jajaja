@@ -2,9 +2,10 @@
 set -eu
 cd "$(dirname "$0")"
 mkdir -p out/tests
-java -m jdk.compiler/com.sun.tools.javac.Main -encoding UTF-8 -d out/tests src/kr/matchpilot/app/Logic.java src/kr/matchpilot/app/Shapes.java tests/Checks.java tests/ShapeCheck.java
+java -m jdk.compiler/com.sun.tools.javac.Main -encoding UTF-8 -d out/tests src/kr/matchpilot/app/Logic.java src/kr/matchpilot/app/Shapes.java src/kr/matchpilot/app/PlayLog.java tests/Checks.java tests/ShapeCheck.java tests/PlaySim.java
 java -cp out/tests kr.matchpilot.app.Checks
 java -cp out/tests kr.matchpilot.app.ShapeCheck
+java -cp out/tests kr.matchpilot.app.PlaySim 200
 java -m jdk.compiler/com.sun.tools.javac.Main -encoding UTF-8 -d out/tests src/kr/matchpilot/app/Ingest.java tests/ReceiveCheck.java
 java -cp out/tests kr.matchpilot.app.ReceiveCheck
 ffmpeg -v error -xerror -i out/check.h264 -f null -

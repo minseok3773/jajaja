@@ -16,6 +16,7 @@ public class Main extends Activity {
  long nextCheck,nextRegister;
  int retries;
  PhoneFinder finder;Mouse mouse;Eye eye;SharedPreferences prefs;
+ final PlayLog log=new PlayLog();long afterAt;
  boolean live,run,once,firstOK,lastOK,guard;
  int x1,y1,x2,y2,spent,turns;float baseLight;int baseKnown;
  int[] order=new int[Logic.names.length];boolean[] on=new boolean[order.length];
@@ -67,7 +68,12 @@ public class Main extends Activity {
  void read(){
   prefs=getSharedPreferences("pilot",0);
   x1=prefs.getInt("x1",32);y1=prefs.getInt("y1",195);x2=prefs.getInt("x2",346);y2=prefs.getInt("y2",510);spent=prefs.getInt("spent",0);
-  for(int i=0;i<order.length;i++){order[i]=prefs.getInt("ord"+i,i);on[i]=prefs.getBoolean("on"+i,i<7);}
+  if(prefs.getInt("ruleSet",1)<2){
+   SharedPreferences.Editor e=prefs.edit();
+   for(int i=0;i<order.length;i++)e.remove("ord"+i).remove("on"+i);
+   e.putInt("ruleSet",2).apply();
+  }
+  for(int i=0;i<order.length;i++){order[i]=prefs.getInt("ord"+i,Logic.first[i]);on[i]=prefs.getBoolean("on"+i,true);}
  }
   public void onWindowFocusChanged(boolean focus){
   super.onWindowFocusChanged(focus);
@@ -155,7 +161,7 @@ public class Main extends Activity {
  void info(){status.setText((eye.auto&&eye.tracker.lock==null?"판 탐색 중":(eye.auto?"자동 ":"수동 ")+eye.cols+"×"+eye.rows)+" · "+(run?"실행 중  "+turns+"수":firstOK&&lastOK?"위치 확인됨":"위치 확인 필요")+" · "+String.format(Locale.US,"%,d / 2,800 G",spent));}
  void btUpdate(){bt.setText(!allowed()?"권한 필요":mouse.ready()?"연결됨":mouse.registered?"연결 준비됨":"연결 대기");}
  void off(String s){resetCheck();halt(s);}
- void halt(String s){mouse.cancel();run=false;sent=null;eye.tip=null;eye.invalidate();play.setText("자동 플레이");play.setBackground(bg(MINT));info();say(s);}
+ void halt(String s){mouse.cancel();if(run)log.add("끝 "+s);run=false;sent=null;eye.tip=null;eye.invalidate();play.setText("자동 플레이");play.setBackground(bg(MINT));info();say(s);}
  void help(){
   if(run||mouse.active)halt("도움말을 열어 멈췄습니다.");
 
@@ -168,9 +174,15 @@ public class Main extends Activity {
   "3   전체 화면 자동 인식","아이폰에서 게임을 열면 전체 화면에서 블록 간격과 위치를 찾습니다. 민트색 격자와 블록 중심을 확인하세요. ?는 제외합니다. 판이 가려지거나 일부만 잡히면 격자 › 수동 설정을 이용하세요.",
   "4   블록과 포인터","특수 블록 또는 잘못 인식한 칸을 눌러 모양을 등록하세요. L 라이트볼 · T TNT · P 프로펠러 · R 로켓 · X 목표. 종류마다 최근 예시 4개까지 저장하며 앱을 다시 열어도 유지합니다. 로켓처럼 방향이나 색이 다른 모양은 각각 등록하세요. 로켓·TNT·프로펠러·라이트볼은 기본 모양이 들어 있어 자동으로 구분합니다. 연꽃 통은 목표 장애물 X로 표시합니다. 다르게 표시되면 칸을 눌러 직접 등록하세요. 같은 색 블록과 모양이 크게 다른 칸은 ?로 제외합니다.",
   "포인터에서 표시한 두 칸의 중심을 직접 확인합니다. 한 수를 먼저 시험한 뒤 자동 플레이를 누르세요. 같은 연결에서 판이 바뀌면 격자와 포인터 위치를 확인하고 다시 시작하세요.",
-  "5   멈추기","중지 또는 공기계 음량 버튼으로 멈춥니다. 화면 방송은 아이폰에서 따로 종료하세요. 광고나 골드 사용은 아이폰에서 직접 진행하세요. 공기계는 광고를 재생하거나 골드를 결제하지 않습니다. 화면 오인식에 대비해 지켜보며 사용하세요."})
+  "5   플레이 기록","한 수나 자동 플레이로 움직인 판의 글자와 선택한 수를 기억합니다. 화면 사진, 주소와 키, 기기 이름은 넣지 않습니다. 아래 버튼을 눌러 직접 공유할 때만 밖으로 나가며 앱을 종료하면 지워집니다.",
+  "6   멈추기","중지 또는 공기계 음량 버튼으로 멈춥니다. 화면 방송은 아이폰에서 따로 종료하세요. 광고나 골드 사용은 아이폰에서 직접 진행하세요. 공기계는 광고를 재생하거나 골드를 결제하지 않습니다. 화면 오인식에 대비해 지켜보며 사용하세요."})
    l.addView(label(s,s.length()<20?18:15,s.length()<20?MINT:WHITE));
+  l.addView(btn("플레이 기록 공유 · "+log.lines.size()+"줄",PANEL,this::shareLog));
   dialog("처음 사용하는 방법",l);
+ }
+ void shareLog(){
+  if(log.lines.isEmpty()){toast("아직 기록이 없습니다. 한 수 또는 자동 플레이 뒤에 공유하세요.");return;}
+  startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,log.text(version())),"플레이 기록 공유"));
  }
  void wifi(){
   halt("Wi-Fi 화면 수신 · 같은 개인 네트워크에서만 사용하세요.");
@@ -421,6 +433,7 @@ public class Main extends Activity {
  }
  void scan(char[] b,long t){
   lastFrame=t;
+  if(afterAt>0&&!mouse.active&&t>afterAt&&Logic.stable(b,eye.cols)){log.after(b,eye.cols);afterAt=0;}
   if(!run){if(!mouse.active)eye.tip=Logic.stable(b,eye.cols)?Logic.choose(b,eye.cols,order,on):null;return;}
   if(mouse.active||t<waitUntil)return;
   if(!mouse.ready()){halt("블루투스 연결이 끊겼습니다.");return;}
@@ -439,10 +452,10 @@ public class Main extends Activity {
   if(sx<0||sy<0||ex>1600||ey>1600||ex-sx+ey-sy<5){
    halt("좌표 범위를 벗어났습니다. 포인터를 다시 맞추세요.");return;
   }
-  sentGrid=eye.tracker.lock;sent=b.clone();eye.tip=m;
+  sentGrid=eye.tracker.lock;sent=b.clone();eye.tip=m;log.move(b,eye.cols,m);
   say(Logic.names[m.id]+"  ·  "+(m.a/eye.cols+1)+"행 "+(m.a%eye.cols+1)+"열에서 "+(m.b-m.a==1?"오른쪽":"아래")+"으로");
   mouse.move(sx,sy,ex-sx,ey-sy,()->{
-   turns++;info();if(once||turns>=50){halt(turns+"수 전송 · 아이폰에서 실제 이동을 확인하세요.");return;}
+   turns++;info();afterAt=SystemClock.elapsedRealtime()+2500;if(once||turns>=50){halt(turns+"수 전송 · 아이폰에서 실제 이동을 확인하세요.");return;}
    started=SystemClock.elapsedRealtime();waitUntil=started+1550;last=null;eye.tip=null;say("다음 판 상태를 확인하고 있습니다.");
   });
  }

@@ -49,6 +49,13 @@ public class Checks {
     ok(Logic.power(b[m.a])&&Logic.power(b[m.b])||!Logic.pattern(b,w,m.a).isEmpty()||!Logic.pattern(b,w,m.b).isEmpty());
    }
   }
+  // Defaults: every rule once, a rocket is made even without an obstacle, a combination comes first.
+  int[] sorted=Logic.first.clone();Arrays.sort(sorted);for(int i=0;i<16;i++)ok(sorted[i]==i);
+  Arrays.fill(allowed,true);order=Logic.first.clone();
+  ok(choose("rrbr??r?",4).id==14);ok(choose("RT??rrbr??r?",4).id==4);
+  PlayLog log=new PlayLog();log.move("rrbr??r?".toCharArray(),4,choose("rrbr??r?",4));log.after("bg??".toCharArray(),2);
+  ok(log.text("x").endsWith("수 rrbr/??r? 1,3>2,3 R\n후 bg/??"));
+  for(int i=0;i<999;i++)log.add("");ok(log.lines.size()==PlayLog.LIMIT);
   System.out.println(count+" assertions passed");
  }
 }

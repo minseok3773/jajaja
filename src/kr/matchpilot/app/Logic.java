@@ -3,6 +3,9 @@ import java.util.*;
 final class Logic {
  static final String[] names={"라이트볼 + 라이트볼","라이트볼 + TNT","라이트볼 + 프로펠러","라이트볼 만들기","TNT + 로켓","목표 옆 일반 매치","일반 3개 맞추기","라이트볼 + 로켓","TNT + TNT","프로펠러 + TNT","로켓 + 프로펠러","로켓 + 로켓","프로펠러 + 프로펠러","TNT 만들기","로켓 만들기","프로펠러 만들기"};
  static final String[] tags={"LL","LT","LP","5","RT","X","3","LR","TT","PT","PR","RR","PP","T","R","P"};
+ // Default priority, compared with other orders in tests/PlaySim: strong combinations, pieces that
+ // reach obstacles, then making power pieces, then a plain match.
+ static final int[] first={0,1,7,2,3,4,8,9,10,11,12,5,13,14,15,6};
  static final String codes="rbgyvLTPRX?";
  static final String[] labels={"빨강","파랑","초록","노랑","보라","라이트볼","TNT","프로펠러","로켓","목표 장애물","제외"};
  static boolean basic(char c){return "rbgyv".indexOf(c)>=0;}
