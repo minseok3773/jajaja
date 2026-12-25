@@ -19,7 +19,7 @@ final class Eye extends View implements TextureView.SurfaceTextureListener {
  int cols=9,rows=9,drag=-1;
  RectF box=new RectF(.05f,.29f,.95f,.705f);
  final Shapes shapes=new Shapes();
- char[] board;float[][] samples;Logic.Move tip;
+ char[] board;float[][] samples;Logic.Move tip,failed;
  Eye(Main a,TextureView view){super(a);this.a=a;this.view=view;view.setSurfaceTextureListener(this);}
  void fit(ScreenSize size){
   ScreenSize old=a.pane.size;

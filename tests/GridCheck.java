@@ -20,6 +20,7 @@ class GridCheck{
   return g;
  }
  public static void main(String[] args){
+  pitch();
   check(loc.locate(p)==null);
   Locator.Grid a=make(7,7,45,350,42,48), b=make(7,7,16,120,42,48),c=make(7,7,29,48,32,36);
   Locator.Tracker t=new Locator.Tracker();
@@ -70,5 +71,15 @@ class GridCheck{
   Random r=new Random(2);
   for(int i=0;i<p.length;i++)p[i]=r.nextInt();check(loc.locate(p)==null);
   System.out.println("PASS 121 grid shapes, shift, zoom, three-frame lock, mapping, blank and noisy frames");
+ }
+ // Pieces drawn high in their cell must not stretch the grid.
+ static void pitch(){
+  ArrayList<Locator.Dot> on=new ArrayList<>();
+  for(int r=0;r<11;r++)for(int c=3;c<9;c++){
+   boolean sack=r>2;if(sack&&(c>3&&c<8||r!=3&&r!=5&&r!=8&&r!=10))continue;
+   on.add(new Locator.Dot(26+c*43f,202+r*48.4f-(sack?6:0),36,sack?34:39,sack?2:1+(r+c)%2*3));
+  }
+  float[] v=Locator.fit(on,202,48.4f,false,true),u=Locator.fit(on,26,43,true,true);
+  if(Math.abs(v[1]-48.4)>.05||Math.abs(v[0]-202)>.5||Math.abs(u[1]-43)>.05)throw new AssertionError("pitch "+v[0]+" "+v[1]+" "+u[1]);
  }
 }

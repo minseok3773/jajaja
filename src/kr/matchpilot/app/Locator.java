@@ -187,7 +187,7 @@ final class Locator {
     {
      float cx=x+((row?k:line)-64)*u,cy=y+((row?line:k)-64)*v;
      if(tile(p,cx,cy,u,v,floor))n++;
-     if(cx>u*.35f&&cy>v*.35f&&cx<w-u*.35f&&cy<h-v*.35f&&"?\0".indexOf(Shapes.known(cell(p,cx,cy,u,v),30))<0)seen=true;
+     if(cx>u*.35f&&cy>v*.35f&&cx<w-u*.35f&&cy<h-v*.35f&&"?\0rbgyv".indexOf(Shapes.known(cell(p,cx,cy,u,v),45))<0)seen=true;
     }
     if(n<2&&!seen)continue;
     if(side==0)t--;else if(side==1)b++;else if(side==2)l--;else r++;
@@ -195,6 +195,35 @@ final class Locator {
    }
   }
   return new int[]{l,r,t,b};
+ }
+ // Some pieces sit high or low in their cell. Each colour keeps its own offset and all share one pitch,
+ // so such pieces cannot stretch the grid. Returns the origin and the pitch.
+ static float[] fit(ArrayList<Dot> on,float o,float p,boolean wide,boolean trim){
+  double[] mid=new double[7];
+  for(int c=1;c<=5;c++)mid[c]=offset(on,o,p,wide,c);
+  double top=0,low=0;
+  for(int c=1;c<=5;c++){
+   double n=0,si=0,sz=0,ii=0,iz=0;
+   for(Dot d:on)if(d.hue==c){
+    float z=wide?d.x:d.y;int i=index(z,o,p);
+    if(trim&&Math.abs(z-i*p-mid[c])>p*.06)continue;
+    n++;si+=i;sz+=z;ii+=i*i;iz+=i*(double)z;
+   }
+   if(n>1){top+=iz-si*sz/n;low+=ii-si*si/n;}
+  }
+  if(low<1)return null;
+  float pitch=(float)(top/low);
+  return new float[]{(float)offset(on,o,p,pitch,wide),pitch};
+ }
+ private static double offset(ArrayList<Dot> on,float o,float p,boolean wide,int hue){
+  double[] a=new double[on.size()];int n=0;
+  for(Dot d:on)if(d.hue==hue){float z=wide?d.x:d.y;a[n++]=z-index(z,o,p)*p;}
+  if(n==0)return 0;Arrays.sort(a,0,n);return a[n/2];
+ }
+ private static double offset(ArrayList<Dot> on,float o,float p,float pitch,boolean wide){
+  double[] a=new double[on.size()];int n=0;
+  for(Dot d:on){float z=wide?d.x:d.y;a[n++]=z-index(z,o,p)*pitch;}
+  Arrays.sort(a,0,n);return a[n/2];
  }
  Grid locate(int[] pixels){
   blobs(pixels);
@@ -210,15 +239,12 @@ final class Locator {
   }
   if(hits<9)return null;
   float x=anchor.x,y=anchor.y;
-  for(int step=0;step<2;step++){
-   int n=0;double sx=0,sy=0,xx=0,yy=0,ix=0,iy=0,ixx=0,iyy=0;
-   for(Dot d:good)if(aligns(d,x,y,u,v)){
-    int a=index(d.x,x,u),b=index(d.y,y,v);n++;
-    sx+=d.x;sy+=d.y;xx+=a*d.x;yy+=b*d.y;ix+=a;iy+=b;ixx+=a*a;iyy+=b*b;
-   }
-   if(n<9||n*ixx-ix*ix<1||n*iyy-iy*iy<1)return null;
-   u=(float)((n*xx-ix*sx)/(n*ixx-ix*ix));v=(float)((n*yy-iy*sy)/(n*iyy-iy*iy));
-   x=(float)((sx-u*ix)/n);y=(float)((sy-v*iy)/n);
+  for(int step=0;step<3;step++){
+   ArrayList<Dot> on=new ArrayList<>();for(Dot d:good)if(aligns(d,x,y,u,v))on.add(d);
+   if(on.size()<9)return null;
+   float[] a=fit(on,x,u,true,step>0),b=fit(on,y,v,false,step>0);
+   if(a==null||b==null)return null;
+   x=a[0];u=a[1];y=b[0];v=b[1];
   }
   int[] nx=new int[129],ny=new int[129];
   for(Dot d:good)if(aligns(d,x,y,u,v)){
@@ -244,7 +270,15 @@ final class Locator {
    if(g.base[j*cols+i]=='?')filled++;
    g.base[j*cols+i]=" rbgyv".charAt(d.hue);colors|=1<<d.hue;
   }
-  return filled>=9&&filled>=cols*rows*.30&&Integer.bitCount(colors)>=3?g:null;
+  if(filled<9||Integer.bitCount(colors)<3)return null;
+  if(filled>=cols*rows*.30)return g;
+  // Few plain blocks, many obstacles: count the known ones, or trust a large and clean lattice.
+  if(filled>=14&&filled>=good.size()*.8f)return g;
+  for(int i=0;i<g.base.length;i++)if(g.base[i]=='?'){
+   char k=Shapes.known(cell(pixels,x+(l-64+i%cols)*u,y+(t-64+i/cols)*v,u,v));
+   if(k!=0&&!Logic.basic(k))filled++;
+  }
+  return filled>=cols*rows*.30?g:null;
  }
  static int map(float relative,float lo,float hi,int low,int high){
   return Math.round(low+(high-low)*(relative-lo)/(hi-lo));

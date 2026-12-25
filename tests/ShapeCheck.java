@@ -47,13 +47,17 @@ class ShapeCheck{
    none.add('r',samples[at]);ok(none.read(samples,base)[at]=='r');
   }
  // Built-in examples: right count, clearly apart, tolerant to stream noise, and safe from a wrong label.
-  ok(Shapes.ready.size()==21);
+  ok(Shapes.ready.size()==28);
   for(Shapes.Shape a:Shapes.ready.list){
    for(Shapes.Shape b:Shapes.ready.list)ok(a.kind==b.kind||Logic.dist(a.data,b.data)>(a.kind=='?'||b.kind=='?'?24:45));
    float[] seen=a.data.clone();for(int i=0;i<147;i++)seen[i]=seen[i]!=seen[i]?90:Math.max(0,Math.min(255,seen[i]+r.nextInt(41)-20));
    for(int i=0;i<147;i++)if(a.data[i]!=a.data[i])seen[i]=a.data[0];
    Shapes user=new Shapes();ok(user.read(new float[][]{seen},new char[]{'v'})[0]==a.kind);
    user.add('L',seen);ok(user.read(new float[][]{seen},new char[]{'v'})[0]==a.kind);
+  }
+  for(Shapes.Shape a:Shapes.ready.list)if(a.kind=='b'){
+   float[] f=a.data.clone();for(int i=0;i<147;i++)if(f[i]!=f[i])f[i]=a.data[i%3];
+   ok(new Shapes().read(new float[][]{f},new char[]{'?'})[0]=='?'&&new Shapes().read(new float[][]{f},new char[]{'b'})[0]=='b');
   }
   for(int c:colors){char k=new Shapes().read(new float[][]{cell(c,12)},new char[]{'?'})[0];ok(k=='?'||Logic.basic(k));}
   ok(Shapes.known(cell(0x4a2018,8))==0);

@@ -18,6 +18,8 @@ public class Main extends Activity {
  PhoneFinder finder;Mouse mouse;Eye eye;SharedPreferences prefs;
  final PlayLog log=new PlayLog();long afterAt;
  volatile boolean live;boolean run,once,firstOK,lastOK,guard;int misses;
+ // Cells whose move failed twice, with the letter they showed. Probably not ordinary blocks.
+ final Map<Integer,Character> banned=new HashMap<>();
  int x1,y1,x2,y2,spent,turns;float baseLight;int baseKnown;
  int[] order=new int[Logic.names.length];boolean[] on=new boolean[order.length];
  TextView msg,bt,status,dimensions;Button play,originalButton;
@@ -528,7 +530,7 @@ public class Main extends Activity {
   if(!one&&!guard){
    new AlertDialog.Builder(this).setTitle("아이폰 실제 조작").setMessage("버튼이나 결제 화면이 뜨면 즉시 중지하세요. 잘못 인식하면 엉뚱한 위치가 눌릴 수 있습니다. 운영사 제재 위험이 있습니다. 지금 한 판에서 최대 50수까지 시도합니다.").setPositiveButton("시작",(d,i)->{play.postDelayed(()->{if(live&&hasWindowFocus()){guard=true;start(false);guard=false;}},280);}).setNegativeButton("취소",null).show();return;
   }
-  baseLight=light();baseKnown=known(eye.board);once=one;run=true;sent=null;last=null;turns=misses=0;started=waitUntil=SystemClock.elapsedRealtime();
+  baseLight=light();baseKnown=known(eye.board);once=one;run=true;sent=null;last=null;turns=misses=0;banned.clear();started=waitUntil=SystemClock.elapsedRealtime();
   play.setText("즉시 중지");play.setBackground(bg(RED));info();say("퍼즐판이 멈출 때까지 기다리는 중입니다.");
  }
  int diff(char[] a,char[] b){if(a==null||b==null||a.length!=b.length)return 999;int n=0;for(int i=0;i<a.length;i++)if(a[i]!=b[i])n++;return n;}
@@ -555,18 +557,22 @@ public class Main extends Activity {
   if(!Logic.stable(b,eye.cols)){halt("안정적인 퍼즐판이 아닙니다. 팝업과 격자를 확인하세요.");return;}
   if(sent!=null&&diff(sent,b)<2){
    if(t-started<=5000)return;
-   if(++misses>2){halt("블록이 세 번 연속 옮겨지지 않아 중지했습니다. 포인터를 다시 맞추세요.");return;}
+   if(++misses>4){halt("블록이 계속 옮겨지지 않아 중지했습니다. 포인터를 다시 맞추세요.");return;}
+   if(misses%2==0&&eye.failed!=null){banned.put(eye.failed.a,sent[eye.failed.a]);banned.put(eye.failed.b,sent[eye.failed.b]);}
    log.add("다시 "+misses);sent=null;started=t;last=null;say("블록이 그대로여서 다시 시도합니다.");return;
   }
   if(sent!=null)misses=0;
-  Logic.Move m=Logic.choose(b,eye.cols,order,on);
+  char[] use=b.clone();
+  banned.entrySet().removeIf(e->e.getKey()>=b.length||b[e.getKey()]!=e.getValue());
+  for(int k:banned.keySet())use[k]='?';
+  Logic.Move m=Logic.choose(use,eye.cols,order,on);
   if(m==null){halt("일치하는 규칙이 없어 멈췄습니다.");return;}
   if(last[m.a]!=b[m.a]||last[m.b]!=b[m.b]){last=b;stableAt=t;return;}
   int sx=cx(m.a),sy=cy(m.a),ex=cx(m.b),ey=cy(m.b);
   if(sx<0||sy<0||ex>1600||ey>1600||ex-sx+ey-sy<3){
    halt("좌표 범위를 벗어났습니다. 포인터를 다시 맞추세요.");return;
   }
-  sentGrid=eye.tracker.lock;sent=b.clone();eye.tip=m;log.move(b,eye.cols,m);
+  sentGrid=eye.tracker.lock;sent=b.clone();eye.tip=eye.failed=m;log.move(b,eye.cols,m);
   say(Logic.names[m.id]+"  ·  "+(m.a/eye.cols+1)+"행 "+(m.a%eye.cols+1)+"열에서 "+(m.b-m.a==1?"오른쪽":"아래")+"으로");
   mouse.move(sx,sy,ex-sx,ey-sy,()->{
    turns++;info();afterAt=SystemClock.elapsedRealtime()+2500;if(once||turns>=50){halt(turns+"수 전송 · 아이폰에서 실제 이동을 확인하세요.");return;}
