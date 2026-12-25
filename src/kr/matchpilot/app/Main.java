@@ -69,6 +69,7 @@ public class Main extends Activity {
   prefs=getSharedPreferences("pilot",0);
   x1=prefs.getInt("x1",32);y1=prefs.getInt("y1",195);x2=prefs.getInt("x2",346);y2=prefs.getInt("y2",510);spent=prefs.getInt("spent",0);
   ax=prefs.getFloat("ax",0);ay=prefs.getFloat("ay",0);bx=prefs.getFloat("bx",0);by=prefs.getFloat("by",0);
+  firstOK=prefs.getBoolean("firstOK",false);lastOK=prefs.getBoolean("lastOK",false);
   if(prefs.getInt("ruleSet",1)<2){
    SharedPreferences.Editor e=prefs.edit();
    for(int i=0;i<order.length;i++)e.remove("ord"+i).remove("on"+i);
@@ -147,7 +148,7 @@ public class Main extends Activity {
  }
  protected void onPause(){
   live=false;
-  if(run||mouse.active)off("조작을 멈췄습니다. 위치를 다시 확인하세요.");
+  if(run||mouse.active)halt("앱을 벗어나 조작을 멈췄습니다.");
   super.onPause();
  }
  protected void onStop(){
@@ -157,7 +158,8 @@ public class Main extends Activity {
  }
  protected void onDestroy(){if(finder!=null)finder.close();mouse.close();super.onDestroy();}
  public boolean onKeyDown(int k,KeyEvent e){if((run||mouse.active)&&(k==24||k==25||k==4)){halt("긴급 정지");return true;}return super.onKeyDown(k,e);}
- void resetCheck(){firstOK=lastOK=false;last=null;eye.tip=null;info();}
+ void saveCheck(){prefs.edit().putBoolean("firstOK",firstOK).putBoolean("lastOK",lastOK).apply();}
+ void resetCheck(){firstOK=lastOK=false;saveCheck();last=null;eye.tip=null;info();}
  void saveBox(){RectF b=eye.box;prefs.edit().putFloat("wifileft",b.left).putFloat("wifiright",b.right).putFloat("wifitop",b.top).putFloat("wifibottom",b.bottom).putInt("cols",eye.cols).putInt("rows",eye.rows).apply();}
  void info(){status.setText((eye.auto&&eye.tracker.lock==null?"판 탐색 중":(eye.auto?"자동 ":"수동 ")+eye.cols+"×"+eye.rows)+" · "+(run?"실행 중  "+turns+"수":firstOK&&lastOK?"위치 확인됨":"위치 확인 필요")+" · "+String.format(Locale.US,"%,d / 2,800 G",spent));}
  void btUpdate(){bt.setText(!allowed()?"권한 필요":mouse.ready()?"연결됨":mouse.registered?"연결 준비됨":"연결 대기");}
@@ -235,7 +237,7 @@ public class Main extends Activity {
    int k=i;boolean now=k==mouse.kind;
    l.addView(btn(MouseFormat.NAME[k]+(now?"  ·  사용 중":""),now?MINT:PANEL,()->{
     self[0].dismiss();if(now)return;
-    halt("신호 방식을 바꿨습니다. 다시 페어링하세요.");mouse.use(k);
+    off("신호 방식을 바꿨습니다. 다시 페어링하세요.");mouse.use(k);
     need("이제 양쪽에서 연결을 지우세요","1. 아이폰 설정 › Bluetooth › 갤럭시 옆 ⓘ › 이 기기 지우기\n2. 갤럭시 블루투스 설정에서 아이폰 등록 해제\n3. 매치파일럿으로 돌아와 연결 › 갤럭시에서 아이폰 찾기","갤럭시 블루투스 설정 열기",()->startActivity(new Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)));
    }));
   }
@@ -446,8 +448,8 @@ public class Main extends Activity {
    say("판이 잡히고 민트색 격자가 나타나면 포인터를 누르세요.");return;
   }
   final int[] points=eye.auto?ref.anchors():new int[]{0,eye.cols*eye.rows-1};
+  final int[] was={x1,x2,y1,y2};final float[] from={ax,ay,bx,by};final boolean[] touched={false};
   if(eye.auto){
-   resetCheck();
    float px=ref.x(points[0]),py=ref.y(points[0]),qx=ref.x(points[1]),qy=ref.y(points[1]);
    if(bx-ax>.05f&&by-ay>.05f){ // carry the last calibration over to this board's two cells
     int u1=Locator.map(px,ax,bx,x1,x2),u2=Locator.map(qx,ax,bx,x1,x2),v1=Locator.map(py,ay,by,y1,y2),v2=Locator.map(qy,ay,by,y1,y2);
@@ -464,14 +466,14 @@ public class Main extends Activity {
   for(int i=0;i<2;i++){
    boolean first=i==0;String point=eye.auto?(points[i]/eye.cols+1)+"행 "+(points[i]%eye.cols+1)+"열 중심":first?"왼쪽 위 첫 칸":"오른쪽 아래 끝 칸";
    l.addView(label(point,17,MINT));
-   Button confirm=btn("중심 일치 확인",PANEL,()->{});confirm.setEnabled(false);confirm.setAlpha(.4f);
+   Button confirm=btn("중심 일치 확인",PANEL,()->{});boolean had=first?firstOK:lastOK;confirm.setEnabled(had);confirm.setAlpha(had?1:.4f);if(had)confirm.setText("확인 완료 ✓");
    for(int j=0;j<2;j++){
     boolean x=j==0;LinearLayout r=row();TextView val=label((x?"가로 ":"세로 ")+(first?(x?x1:y1):(x?x2:y2)),15,WHITE);share(r,val,3);
     for(int d:new int[]{-20,-2,2,20})share(r,btn((d>0?"+":"")+d,PANEL,()->{
      if(mouse.active)return;
      int n=Math.max(0,Math.min(1600,(first?(x?x1:y1):(x?x2:y2))+d));
      if(first){firstOK=false;if(x)x1=n;else y1=n;}else{lastOK=false;if(x)x2=n;else y2=n;}
-     confirm.setEnabled(false);confirm.setAlpha(.4f);confirm.setText("중심 일치 확인");
+     touched[0]=true;saveCheck();confirm.setEnabled(false);confirm.setAlpha(.4f);confirm.setText("중심 일치 확인");
      val.setText((x?"가로 ":"세로 ")+n);info();
     }),2);l.addView(r);
    }
@@ -485,17 +487,24 @@ public class Main extends Activity {
      if(mouse.active){report.postDelayed(this,300);return;}
      report.setText(mouse.failed>0||!mouse.ready()?"신호 전송 실패 · 연결을 확인하세요.":"신호 "+mouse.sent+"개 전송 완료 · 아이폰이 그대로면 움직임 시험을 하세요.");
     }},300);
-    if(first)firstOK=false;else lastOK=false;info();
     confirm.setEnabled(false);confirm.setAlpha(.4f);toast("포인터 이동 중 · 음량 버튼으로 중단");
     mouse.move(first?x1:x2,first?y1:y2,0,0,()->{confirm.setEnabled(true);confirm.setAlpha(1);toast("아이폰에서 중심을 확인하세요.");});
    }),1);
-   confirm.setOnClickListener(v->{if(mouse.active||!mouse.ready())return;if(eye.auto&&(!ref.same(eye.tracker.lock)||SystemClock.elapsedRealtime()-lastFrame>650)){resetCheck();toast("화면이 바뀌었습니다. 닫고 다시 시험하세요.");return;}
-    if(first)firstOK=true;else lastOK=true;confirm.setText("확인 완료");info();
-    prefs.edit().putInt("x1",x1).putInt("x2",x2).putInt("y1",y1).putInt("y2",y2).putFloat("ax",ax).putFloat("ay",ay).putFloat("bx",bx).putFloat("by",by).apply();
+   confirm.setOnClickListener(v->{
+    if(mouse.active)return;
+    touched[0]=true;if(first)firstOK=true;else lastOK=true;
+    confirm.setText("확인 완료 ✓");
+    // Kept with the picture size: the position stays valid for later boards and restarts.
+    prefs.edit().putInt("x1",x1).putInt("x2",x2).putInt("y1",y1).putInt("y2",y2).putFloat("ax",ax).putFloat("ay",ay).putFloat("bx",bx).putFloat("by",by)
+     .putInt("calW",pane.size==null?0:pane.size.w).putInt("calH",pane.size==null?0:pane.size.h).apply();
+    saveCheck();info();
+    report.setText(firstOK&&lastOK?"두 칸 모두 확인했습니다. 닫고 한 수를 누르세요.":(first?"두 번째":"첫 번째")+" 칸도 위치 시험 후 확인을 누르세요.");
    });share(r,confirm,1);l.addView(r);
   }
   self[0]=dialog("포인터 보정",l);
-  self[0].setOnDismissListener(d->{mouse.cancel();if(firstOK&&lastOK)say("위치를 확인했습니다. 먼저 한 수를 시험하세요.");});
+  self[0].setOnDismissListener(d->{mouse.cancel();
+   if(!touched[0]&&firstOK&&lastOK){x1=was[0];x2=was[1];y1=was[2];y2=was[3];ax=from[0];ay=from[1];bx=from[2];by=from[3];}
+   if(firstOK&&lastOK)say("위치를 확인했습니다. 먼저 한 수를 시험하세요.");});
  }
  static int limit(int n){return Math.max(0,Math.min(1600,n));}
  int cx(int n){if(eye.auto)return Locator.map(eye.tracker.lock.x(n),ax,bx,x1,x2);return x1+Math.round((x2-x1)*(n%eye.cols)/(float)(eye.cols-1));}
@@ -510,7 +519,9 @@ public class Main extends Activity {
   if(run||mouse.active){halt("직접 중지했습니다.");return;}
   if(!mouse.ready()){need("블루투스 마우스가 연결되지 않았습니다","화면은 보이지만 아이폰을 움직일 수 없는 상태입니다. 앱을 새로 설치하거나 다시 열면 연결이 끊깁니다. 위쪽 표시가 연결됨으로 바뀌어야 합니다.","연결하기",this::connect);return;}
   if(eye.auto&&eye.tracker.lock==null){need("퍼즐판을 찾는 중입니다","아이폰 화면이 들어오는지 확인하고, 블록이 멈춰 민트색 격자가 나타나면 다시 누르세요.","확인",()->{});return;}
-  if(!firstOK||!lastOK||x2-x1<eye.cols*5||y2-y1<eye.rows*5){need("포인터 위치를 확인해야 합니다","격자는 맞습니다. 포인터에서 두 곳 모두 위치 시험을 하고, 아이폰의 동그란 포인터가 칸 가운데에 오면 중심 일치 확인을 누르세요. 앱을 열 때마다 한 번씩 필요합니다.","포인터 열기",this::calibrate);return;}
+  if(!firstOK||!lastOK){need("포인터 위치를 확인해야 합니다",(firstOK?"첫 번째 칸은 확인됐습니다. 두 번째 칸이 남았습니다.":lastOK?"두 번째 칸은 확인됐습니다. 첫 번째 칸이 남았습니다.":"두 칸 모두 확인이 필요합니다.")+" 위치 시험을 누르고, 아이폰 포인터가 칸 가운데에 오면 바로 오른쪽의 중심 일치 확인을 누르세요. 한 번 확인하면 앱을 다시 열어도 유지됩니다.","포인터 열기",this::calibrate);return;}
+  float ux=eye.auto?(x2-x1)/(bx-ax)*eye.tracker.lock.dx:(x2-x1)/(float)(eye.cols-1),uy=eye.auto?(y2-y1)/(by-ay)*eye.tracker.lock.dy:(y2-y1)/(float)(eye.rows-1);
+  if(!(ux>=3&&uy>=3)){need("두 칸 사이 간격이 너무 좁습니다","가로 "+x1+"~"+x2+", 세로 "+y1+"~"+y2+"입니다. 두 칸의 숫자가 뒤바뀌지 않았는지 보고, 아이폰 추적 속도를 조금 낮춘 뒤 다시 맞추세요.","포인터 열기",this::calibrate);return;}
   if(eye.rx==null||eye.rx.stopped||SystemClock.elapsedRealtime()-lastFrame>650){need("아이폰 화면이 들어오지 않습니다","Wi-Fi에서 수신을 시작하고 아이폰에서 방송을 켜세요.","Wi-Fi 열기",this::wifi);return;}
   if(eye.board==null||!Logic.stable(eye.board,eye.cols)){need("블록을 다시 확인해야 합니다","블록이 움직이는 중이거나 이미 세 개가 이어진 것으로 보입니다. 잘못 표시된 칸이 있으면 이 화면을 캡처해 두세요.","확인",()->{});return;}
   if(Logic.choose(eye.board,eye.cols,order,on)==null){need("둘 수 있는 수가 없습니다","켜 둔 규칙에 맞는 수를 찾지 못했습니다. 규칙에서 꺼진 항목을 확인하세요.","규칙 열기",this::rules);return;}
@@ -549,7 +560,7 @@ public class Main extends Activity {
   if(m==null){halt("일치하는 규칙이 없어 멈췄습니다.");return;}
   if(last[m.a]!=b[m.a]||last[m.b]!=b[m.b]){last=b;stableAt=t;return;}
   int sx=cx(m.a),sy=cy(m.a),ex=cx(m.b),ey=cy(m.b);
-  if(sx<0||sy<0||ex>1600||ey>1600||ex-sx+ey-sy<5){
+  if(sx<0||sy<0||ex>1600||ey>1600||ex-sx+ey-sy<3){
    halt("좌표 범위를 벗어났습니다. 포인터를 다시 맞추세요.");return;
   }
   sentGrid=eye.tracker.lock;sent=b.clone();eye.tip=m;log.move(b,eye.cols,m);

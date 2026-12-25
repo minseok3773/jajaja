@@ -28,7 +28,7 @@ final class Mouse implements BluetoothProfile.ServiceListener {
   hid=(BluetoothHidDevice)profile;register();
  }
  public void onServiceDisconnected(int id){hid=null;pending=opened=registered=false;lost("블루투스 서비스 종료");}
- void lost(String s){cancel();phone=null;a.off(s);a.btUpdate();}
+ void lost(String s){cancel();phone=null;a.halt(s);a.btUpdate();}
  void register(){
   if(hid==null||pending||registered||!a.live)return;
   try{
@@ -45,7 +45,7 @@ final class Mouse implements BluetoothProfile.ServiceListener {
      if(state==BluetoothProfile.STATE_CONNECTED){
       if(phone!=null&&!phone.equals(d)){if(hid!=null)hid.disconnect(d);return;}
       if(phone==null)joins++;
-      phone=d;protocol=-1;a.off("마우스 연결됨 · 아이폰 포인터를 확인한 후 Wi-Fi를 누르세요.");a.btUpdate();a.eye.invalidate();
+      phone=d;protocol=-1;a.halt("마우스 연결됨 · 아이폰 포인터를 확인한 후 Wi-Fi를 누르세요.");a.btUpdate();a.eye.invalidate();
      }else if(state==BluetoothProfile.STATE_DISCONNECTED&&d.equals(phone)){drops++;lost("연결이 끊겨 중지했습니다.");}
     }
     public void onGetReport(BluetoothDevice d,byte type,byte id,int size){

@@ -24,8 +24,10 @@ final class Eye extends View implements TextureView.SurfaceTextureListener {
  void fit(ScreenSize size){
   ScreenSize old=a.pane.size;
   if(old!=null&&(old.w!=size.w||old.h!=size.h)){
-   clearGrid();a.off("수신 크기가 바뀌어 중지했습니다. 포인터를 다시 확인하세요.");
+   clearGrid();a.halt("수신 크기가 바뀌어 중지했습니다.");
   }
+  int w=a.prefs.getInt("calW",0),h=a.prefs.getInt("calH",0);
+  if(w>0&&(w!=size.w||h!=size.h)&&(a.firstOK||a.lastOK))a.off("수신 크기가 전과 다릅니다. 포인터를 다시 확인하세요.");
   a.pane.setSize(size);a.updateSize();
  }
  void listen(){
@@ -39,7 +41,7 @@ final class Eye extends View implements TextureView.SurfaceTextureListener {
  void close(){
   if(rx==null)return;
   rx.shutdown();rx=null;
-  if(a.play!=null)a.off("화면 공유가 중지되었습니다.");
+  if(a.play!=null)a.halt("화면 공유가 중지되었습니다.");
   cut=false;clearGrid();a.info();a.lastFrame=prev=0;sample.eraseColor(Main.BG);Arrays.fill(pixels,0);
   a.pane.setSize(null);a.showOriginal(false);
   invalidate();
