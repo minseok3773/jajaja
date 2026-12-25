@@ -44,7 +44,23 @@ final class Shapes {
  // Measured examples go first: a label saved on the wrong cell must not turn a red block into a light ball.
  static char known(float[] f){
   Shape s=ready.nearest(f,99);
-  return s==null||Logic.dist(f,s.data)>=READY_LIMIT[ready.list.indexOf(s)]?0:s.kind;
+  if(s!=null&&Logic.dist(f,s.data)<READY_LIMIT[ready.list.indexOf(s)])return s.kind;
+  return pebbles(f)?'X':0;
+ }
+ // The purple pebble pile has no repeating picture. It is purple all over, with blue-violet and pink
+ // pebbles side by side and dark gaps. A plain purple block has a single hue.
+ static boolean pebbles(float[] f){
+  int n=0,purple=0,violet=0,pink=0;double sum=0,square=0;
+  for(int i=0;i<f.length;i+=3){
+   double r=f[i],g=f[i+1],b=f[i+2],hi=Math.max(r,Math.max(g,b)),lo=Math.min(r,Math.min(g,b)),q=hi-lo,light=(r+g+b)/3;
+   n++;sum+=light;square+=light*light;
+   if(hi<90||q<hi*.25||g>lo)continue;
+   double hue=(b>=r?4+(r-g)/q:6-(b-g)/q)*60;
+   if(hue<235||hue>335)continue;
+   purple++;if(hue<268)violet++;else if(hue>=280)pink++;
+  }
+  double mean=sum/n;
+  return purple>=n*.86&&violet>=n*.1&&pink>=n*.06&&square/n-mean*mean>=400;
  }
  // The latest label wins for the same picture. Other examples of a kind stay, up to LIMIT.
  void add(char kind,float[] f){

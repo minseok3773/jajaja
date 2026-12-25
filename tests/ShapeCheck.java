@@ -57,6 +57,12 @@ class ShapeCheck{
   }
   for(int c:colors){char k=new Shapes().read(new float[][]{cell(c,12)},new char[]{'?'})[0];ok(k=='?'||Logic.basic(k));}
   ok(Shapes.known(cell(0x4a2018,8))==0);
+  for(int t=0;t<100;t++){
+   float[] pile=new float[147];int[] tones={0x7a48e0,0x6a3cc8,0xc050d8,0x5a2a90};
+   for(int i=0;i<49;i++){int c=tones[(i+t+i/7)%4];for(int k=0;k<3;k++)pile[i*3+k]=(c>>(16-8*k)&255)+r.nextInt(11)-5;}
+   ok(Shapes.known(pile)=='X');
+   ok(Shapes.known(cell(0xa838e0,12))==0&&Shapes.known(cell(0x7040e0,12))==0);
+  }
   // Too few blocks to form a reliable group: keep the colour.
   float[][] few={cell(0xd72531,2),cell(0xd72531,2),ball()};
   ok(new String(new Shapes().read(few,"rrr".toCharArray())).equals("rrr"));
