@@ -8,7 +8,7 @@ final class Mouse implements BluetoothProfile.ServiceListener {
  final Handler main=new Handler(Looper.getMainLooper());
  BluetoothAdapter adapter;BluetoothHidDevice hid;BluetoothDevice phone;
  boolean registered,opened,pending,active,down;
- int job;
+ int job,sent,failed;
  static final byte[] DESC={5,1,9,2,(byte)161,1,(byte)133,1,9,1,(byte)161,0,
   5,9,25,1,41,3,21,0,37,1,117,1,(byte)149,3,(byte)129,2,117,5,(byte)149,1,(byte)129,1,
   5,1,9,48,9,49,21,(byte)129,37,127,117,8,(byte)149,2,(byte)129,6,(byte)192,(byte)192};
@@ -44,15 +44,22 @@ final class Mouse implements BluetoothProfile.ServiceListener {
      }else if(state==BluetoothProfile.STATE_DISCONNECTED&&d.equals(phone))lost("연결이 끊겨 중지했습니다.");
     }
     public void onGetReport(BluetoothDevice d,byte type,byte id,int size){
-     if(hid!=null&&id==1)hid.replyReport(d,type,id,new byte[]{(byte)(down?1:0),0,0});
+     if(hid==null)return;
+     if(id==1||id==0)hid.replyReport(d,type,(byte)1,new byte[]{(byte)(down?1:0),0,0});
+     else hid.reportError(d,BluetoothHidDevice.ERROR_RSP_INVALID_RPT_ID);
     }
+    public void onSetReport(BluetoothDevice d,byte type,byte id,byte[] data){
+     if(hid!=null)hid.reportError(d,BluetoothHidDevice.ERROR_RSP_SUCCESS);
+    }
+    public void onVirtualCableUnplug(BluetoothDevice d){if(d.equals(phone))lost("아이폰에서 연결을 해제했습니다.");}
    });
    if(!pending)a.say("마우스 기능 등록에 실패했습니다.");
   }catch(Exception e){pending=false;a.say("블루투스 권한과 기기 지원 여부를 확인하세요.");}
  }
  boolean ready(){return registered&&hid!=null&&phone!=null;}
  boolean report(int buttons,int x,int y){
-  try{if(ready()&&hid.sendReport(phone,1,new byte[]{(byte)buttons,(byte)x,(byte)y})){down=buttons!=0;return true;}}catch(Exception ignored){}
+  try{if(ready()&&hid.sendReport(phone,1,new byte[]{(byte)buttons,(byte)x,(byte)y})){sent++;down=buttons!=0;return true;}}catch(Exception ignored){}
+  failed++;
   return false;
  }
  void cancel(){job++;active=false;if(down)report(0,0,0);down=false;}
@@ -72,7 +79,19 @@ final class Mouse implements BluetoothProfile.ServiceListener {
    q.add(new int[]{1,0,0,65});q.add(new int[]{0,0,0,100});
    for(int i=0;i<18;i++)q.add(new int[]{0,-110,-110,17});
   }
-  int token=++job;active=true;
+  send(q,done);
+ }
+ // A slow square without any click, large enough to notice on the phone.
+ void square(Runnable done){
+  if(!ready()||active)return;
+  ArrayList<int[]> q=new ArrayList<>();
+  for(int i=0;i<18;i++)q.add(new int[]{0,-110,-110,17});
+  q.add(new int[]{0,0,0,250});axis(q,96,true,0);axis(q,200,false,0);
+  for(int i=0;i<3;i++){axis(q,160,true,0);axis(q,160,false,0);axis(q,-160,true,0);axis(q,-160,false,0);}
+  send(q,done);
+ }
+ void send(ArrayList<int[]> q,Runnable done){
+  int token=++job;active=true;sent=failed=0;
   main.post(new Runnable(){int n;
    public void run(){
     if(job!=token)return;

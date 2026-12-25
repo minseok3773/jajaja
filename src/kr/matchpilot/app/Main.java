@@ -185,6 +185,41 @@ public class Main extends Activity {
   if(log.lines.isEmpty()){toast("아직 기록이 없습니다. 한 수 또는 자동 플레이 뒤에 공유하세요.");return;}
   startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,log.text(version())),"플레이 기록 공유"));
  }
+ // Made once on this phone and kept, so the sending app can store it.
+ String streamKey(){
+  String key=prefs.getString("streamKey","");
+  if(!key.matches("[0-9]{8}")){key=Receiver.newKey();prefs.edit().putString("streamKey",key).apply();}
+  return key;
+ }
+ void pointerTest(){
+  if(!mouse.ready()){need("블루투스 마우스가 연결되지 않았습니다","먼저 아이폰과 연결해야 합니다.","연결하기",this::connect);return;}
+  if(mouse.active)return;
+  halt("아이폰 화면을 보세요. 클릭 없이 포인터만 움직입니다.");
+  LinearLayout l=col();TextView state=label("아이폰을 보세요. 작은 동그라미가 네모를 세 번 그립니다. 클릭은 하지 않습니다.",17,WHITE);l.addView(state);
+  l.addView(label("화면 가장자리에 늘 떠 있는 큰 반투명 버튼은 AssistiveTouch 메뉴입니다. 움직이는 포인터는 그것과 다른 작은 동그라미입니다.",15,MUTED));
+  Button yes=btn("움직였어요",MINT,()->{}),no=btn("안 움직였어요",PANEL,()->{});
+  yes.setVisibility(View.GONE);no.setVisibility(View.GONE);l.addView(yes);l.addView(no);
+  AlertDialog dlg=dialog("포인터 움직임 시험",l);
+  yes.setOnClickListener(v->{dlg.dismiss();say("포인터가 움직입니다. 포인터에서 두 위치를 맞추세요.");});
+  no.setOnClickListener(v->{dlg.dismiss();pointerHelp();});
+  dlg.setOnDismissListener(d->mouse.cancel());
+  mouse.square(()->{});
+  state.postDelayed(new Runnable(){public void run(){
+   if(!dlg.isShowing()||isDestroyed())return;
+   if(mouse.active){state.postDelayed(this,300);return;}
+   state.setText(mouse.failed>0||!mouse.ready()?"신호를 보내지 못했습니다. 연결이 끊겼을 수 있습니다. 보낸 신호 "+mouse.sent+"개":"신호 "+mouse.sent+"개를 모두 보냈습니다. 아이폰에서 움직였나요?");
+   yes.setVisibility(mouse.failed>0?View.GONE:View.VISIBLE);no.setVisibility(View.VISIBLE);
+  }},400);
+ }
+ void pointerHelp(){
+  LinearLayout l=col();
+  for(String s:new String[]{"1   AssistiveTouch 켜기","아이폰 설정 › 손쉬운 사용 › 터치 › AssistiveTouch를 켭니다. 꺼져 있으면 포인터가 나오지 않습니다.",
+   "2   양쪽에서 연결 지우기","아이폰 설정 › Bluetooth에서 갤럭시 이름 옆 ⓘ를 누르고 이 기기 지우기를 선택합니다. 갤럭시의 블루투스 설정에서도 아이폰을 등록 해제합니다. 마우스가 아닌 일반 기기로 저장되어 있으면 연결됨으로 나와도 움직이지 않을 수 있습니다.",
+   "3   매치파일럿에서 다시 연결하기","아이폰의 Bluetooth 화면을 열어 둔 채 매치파일럿에서 연결 › 갤럭시에서 아이폰 찾기를 누릅니다. 번호가 같으면 양쪽에서 승인한 뒤 움직임 시험을 다시 하세요."})
+   l.addView(label(s,s.length()<20?17:15,s.length()<20?MINT:WHITE));
+  l.addView(btn("갤럭시 블루투스 설정 열기",PANEL,()->startActivity(new Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS))));
+  dialog("포인터가 움직이지 않을 때",l);
+ }
  void wifi(){
   halt("Wi-Fi 화면 수신 · 같은 개인 네트워크에서만 사용하세요.");
   LinearLayout l=col();
@@ -192,6 +227,8 @@ public class Main extends Activity {
    l.addView(label("아이폰에서 전체 화면이 전송됩니다. 이 연결은 암호화되지 않습니다. 신뢰하는 개인 Wi-Fi만 사용하고 알림 미리보기를 끄세요.",16,WHITE));
    l.addView(label("먼저 블루투스를 연결한 뒤 수신을 시작하세요. 아이폰의 ScreenStream 앱에서 Custom RTMP를 선택하세요. 외부 방송 대상은 선택하지 마세요.",15,MUTED));
    Button go=btn("수신 시작",MINT,()->{});l.addView(go);
+   l.addView(label("스트림 키는 이 갤럭시에서 고정됩니다. 다른 사람에게 보였을 때만 새로 만드세요.",15,MUTED));
+   l.addView(btn("스트림 키 새로 만들기",PANEL,()->{prefs.edit().putString("streamKey",Receiver.newKey()).apply();toast("새 키를 만들었습니다. 송출 앱에도 다시 입력하세요.");}));
    AlertDialog dlg=dialog("아이폰 화면 받기",l);
    go.setOnClickListener(v->{dlg.dismiss();eye.listen();});
   }else{
@@ -210,7 +247,7 @@ public class Main extends Activity {
     url.setText(current.url());key.setText("스트림 키   "+current.pin);
     toggle.setText("주소와 키 숨기기");toggle.setSelected(true);toggle.postDelayed(hide,60000);
    });
-   l.addView(label("주소 입력란이 하나면 주소 끝에 / 와 키를 붙이세요. 아이폰에서 H.264 세로 화면 방송을 시작합니다. 새로 수신할 때 키가 바뀝니다.",15,MUTED));
+   l.addView(label("주소 입력란이 하나면 주소 끝에 / 와 키를 붙이세요. 아이폰에서 H.264 세로 화면 방송을 시작합니다. 키는 고정되어 있어 송출 앱에 한 번만 저장하면 됩니다. 주소는 Wi-Fi가 바뀌면 달라질 수 있습니다.",15,MUTED));
    Button end=btn("수신 종료",RED,()->{});l.addView(end);
    AlertDialog dlg=dialog("Wi-Fi 수신 중",l);
    dlg.setOnDismissListener(d->{toggle.removeCallbacks(hide);hide.run();});
@@ -231,7 +268,9 @@ public class Main extends Activity {
   Button find=btn("갤럭시에서 아이폰 찾기",MINT,()->{});find.setVisibility(View.GONE);panel.addView(find);
   Button action=btn("아이폰에서 갤럭시 찾기",PANEL,()->{});panel.addView(action);
   LinearLayout extra=row();panel.addView(extra);
+  Button test=btn("포인터 움직임 시험",MINT,()->{});test.setVisibility(View.GONE);panel.addView(test);
   AlertDialog dlg=dialog("아이폰 연결",panel);
+  test.setOnClickListener(v->{dlg.dismiss();pointerTest();});
   if(!permission){
    statusLine.setText("마우스 연결과 검색 허용에 필요합니다.");
    note.setText("허용 창이 뜨지 않으면 앱 설정에서 권한 › 근처 기기를 확인하세요.");
@@ -254,6 +293,7 @@ public class Main extends Activity {
    public void run(){
     if(!dlg.isShowing()||isDestroyed())return;
     if(!allowed()||!mouse.adapter.isEnabled()){dlg.dismiss();btUpdate();return;}
+    test.setVisibility(mouse.ready()?View.VISIBLE:View.GONE);
     find.setVisibility(Build.VERSION.SDK_INT>=31&&mouse.registered&&!mouse.ready()?View.VISIBLE:View.GONE);
     if(mouse.ready()){
      statusLine.setText("아이폰이 맞는지 기기 이름을 확인하세요.");
@@ -387,6 +427,9 @@ public class Main extends Activity {
   LinearLayout l=col();
   if(eye.auto)l.addView(label("민트색 격자의 왼쪽 위가 1행 1열입니다. 빈칸도 포함해 세세요. 두 위치를 기준으로 새 판의 좌표를 계산합니다.",15,MUTED));
   l.addView(label("테스트는 클릭 없이 이동만 합니다. 아이폰에서 원형 포인터가 각 칸의 정중앙에 오도록 값을 조절하세요. 오른쪽·아래로 보내려면 값을 늘립니다.",15,WHITE));
+  TextView report=label("움직이지 않으면 아래 움직임 시험을 먼저 하세요.",15,MINT);l.addView(report);
+  AlertDialog[] self=new AlertDialog[1];
+  l.addView(btn("포인터 움직임 시험",PANEL,()->{if(self[0]!=null)self[0].dismiss();play.postDelayed(this::pointerTest,300);}));
   for(int i=0;i<2;i++){
    boolean first=i==0;String point=eye.auto?(points[i]/eye.cols+1)+"행 "+(points[i]%eye.cols+1)+"열 중심":first?"왼쪽 위 첫 칸":"오른쪽 아래 끝 칸";
    l.addView(label(point,17,MINT));
@@ -403,7 +446,14 @@ public class Main extends Activity {
    }
    LinearLayout r=row();
    share(r,btn("위치 시험",MINT,()->{
-    if(mouse.active||!mouse.ready())return;
+    if(mouse.active)return;
+    if(!mouse.ready()){report.setText("블루투스 연결이 끊겼습니다. 창을 닫고 연결을 확인하세요.");return;}
+    report.setText("포인터를 보내는 중");
+    report.postDelayed(new Runnable(){public void run(){
+     if(self[0]==null||!self[0].isShowing())return;
+     if(mouse.active){report.postDelayed(this,300);return;}
+     report.setText(mouse.failed>0||!mouse.ready()?"신호 전송 실패 · 연결을 확인하세요.":"신호 "+mouse.sent+"개 전송 완료 · 아이폰이 그대로면 움직임 시험을 하세요.");
+    }},300);
     if(first)firstOK=false;else lastOK=false;info();
     confirm.setEnabled(false);confirm.setAlpha(.4f);toast("포인터 이동 중 · 음량 버튼으로 중단");
     mouse.move(first?x1:x2,first?y1:y2,0,0,()->{confirm.setEnabled(true);confirm.setAlpha(1);toast("아이폰에서 중심을 확인하세요.");});
@@ -413,7 +463,8 @@ public class Main extends Activity {
     prefs.edit().putInt("x1",x1).putInt("x2",x2).putInt("y1",y1).putInt("y2",y2).putFloat("ax",ax).putFloat("ay",ay).putFloat("bx",bx).putFloat("by",by).apply();
    });share(r,confirm,1);l.addView(r);
   }
-  dialog("포인터 보정",l).setOnDismissListener(d->{mouse.cancel();if(firstOK&&lastOK)say("위치를 확인했습니다. 먼저 한 수를 시험하세요.");});
+  self[0]=dialog("포인터 보정",l);
+  self[0].setOnDismissListener(d->{mouse.cancel();if(firstOK&&lastOK)say("위치를 확인했습니다. 먼저 한 수를 시험하세요.");});
  }
  static int limit(int n){return Math.max(0,Math.min(1600,n));}
  int cx(int n){if(eye.auto)return Locator.map(eye.tracker.lock.x(n),ax,bx,x1,x2);return x1+Math.round((x2-x1)*(n%eye.cols)/(float)(eye.cols-1));}

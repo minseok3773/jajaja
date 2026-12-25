@@ -33,7 +33,7 @@ final class Eye extends View implements TextureView.SurfaceTextureListener {
   if(!view.isAvailable()){a.toast("화면 준비 중 · 다시 눌러 주세요.");return;}
   Inet4Address ip=Receiver.address(a);
   if(ip==null){a.say("사설 IPv4 주소가 있는 Wi-Fi에 연결하세요.");return;}
-  rx=new Receiver(this,ip);rx.start();invalidate();
+  rx=new Receiver(this,ip,a.streamKey());rx.start();invalidate();
  }
  void notice(String text,boolean end){if(end)close();a.say(text);}
  void close(){

@@ -12,14 +12,15 @@ import java.util.*;
 
 final class Receiver extends Thread implements Ingest.Video {
  final Eye eye;final Inet4Address ip;final Surface surface;
- final String pin=String.format(Locale.US,"%08d",new SecureRandom().nextInt(100000000));
+ final String pin;
+ static String newKey(){return String.format(Locale.US,"%08d",new SecureRandom().nextInt(100000000));}
  volatile boolean stopped,bound;
  volatile Socket client;volatile ServerSocket listener;
  ScreenSize source;
  MediaCodec codec;boolean keySeen,rendered;byte[] oldSps,oldPps;
  long firstTime=-1,clock,previous;
  final MediaCodec.BufferInfo info=new MediaCodec.BufferInfo();
- Receiver(Eye eye,Inet4Address addr){super("local-screen");this.eye=eye;ip=addr;surface=new Surface(eye.view.getSurfaceTexture());}
+ Receiver(Eye eye,Inet4Address addr,String key){super("local-screen");pin=key;this.eye=eye;ip=addr;surface=new Surface(eye.view.getSurfaceTexture());}
  String url(){return "rtmp://"+ip.getHostAddress()+":1935/live";}
  static Inet4Address address(Context context){
   ConnectivityManager cm=context.getSystemService(ConnectivityManager.class);
