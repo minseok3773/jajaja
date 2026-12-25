@@ -16,6 +16,6 @@ java -m jdk.compiler/com.sun.tools.javac.Main -encoding UTF-8 -source 8 -target 
 if [ ! -e local.p12 ]; then
  keytool -genkeypair -keystore local.p12 -alias pilot -keyalg RSA -keysize 3072 -storepass:env PILOT_PASS -validity 5000 -dname "CN=MatchPilot local test" -storetype PKCS12
 fi
-"$BT/apksigner" sign --ks local.p12 --ks-pass env:PILOT_PASS --out out/MatchPilot-0.3.7.apk out/unsigned.apk
-"$BT/apksigner" verify --verbose out/MatchPilot-0.3.7.apk
-"$BT/aapt" dump badging out/MatchPilot-0.3.7.apk
+"$BT/apksigner" sign --ks local.p12 --ks-pass env:PILOT_PASS --out out/MatchPilot-0.3.8.apk out/unsigned.apk
+"$BT/apksigner" verify --verbose out/MatchPilot-0.3.8.apk
+"$BT/aapt" dump badging out/MatchPilot-0.3.8.apk

@@ -7,7 +7,7 @@ final class Shapes {
  static final double MATCH=24,SAME=12;
  private static final String HEADER="1";
  // Ready-made examples measured on received frames: rocket across, rocket down, propeller, TNT, light ball, lotus pot,
- // wooden log, the four common colours and the diving helmet (left out as ?).
+ // wooden log, the four common colours and the diving helmet.
  // The middle of some was hidden by the app's own marker, so "--" leaves those points out.
  private static final String READY=
   "1;R7585b7d3b254dca1158f8fb6ae7f51e6b41e6e7ab74b56a3e4c846c7920cd42e30c34e1ee8cd13545ca37883cce5c92ebf7b09d42b34c8452de8d305717ac58b91cfe6ca28bf6c07e6555ac0462be8d9058088d3525ca1de981ec1670a9f0a0db4321bde9b03444c9428356cd48228c95f0a950708b13613e8810828307053628aa9612bb759067e89ae7d4f38cb620846517b"+
@@ -21,7 +21,7 @@ final class Shapes {
   ";b076ae90352d21279e91f7de60b7ae60b4ec80c69d50761f40b70e90876fe1382fc0478f9186aed0163f00b5de9016cfc------------------026bfa025ff21551bf12439b------------------0c367c1052d50c5cdf0569ec------------------0661d4025ceb0c5ceb016af90771eb04336c076cdf006bfb055cec0753de0065f80071fe0077fe0171ff0066f60255e7"+
   ";g94a8db8fa7d527c92d58e44d21d81f10c4136ca99c8ca8d022963110c71527b5321ed7250cc61303a10212bb1a1acd24------------------0abd1400960107b80e0a7c1d------------------08691517ce2004b41008c111------------------0ac81601b609078c1300a50b22c02a118b1d04c70d01c20700ac058ca1d0487d6b21c72709931504ad0e06ad11018b06"+
   ";y95a8d8fdc730ffc80fffc50bffb40ced9c239da6c3e7c265fdd911f2c309c0831bf09a0efeb518e89e21ea9f0cfabf1b------------------e58a08e38509feb510b39921------------------efa30bf99c07ffae0ffdd10a------------------ffaa01f79c03fea20dfec703ffdc11ccb626fdb404fca402ec8e02f79211fab600f9bd04f9c31df3b808f6ac01ec9201"+
-  ";?d9641efc8536fed942f8f05bfee147f98435dc651dcc5b15ffb0138cab7f68b8e36ab1d0fbb908d25b0ef6a31cf9b91a------------------f4c50fbd510fcf7114b1731f------------------db8d11bd4f14a04721ac4a08------------------b24301b14b257a29099339179e3b17592718973d17983813943f14844931e69f19f6c616fcee1af6cb16d7900e733e29";
+  ";Xd9641efc8536fed942f8f05bfee147f98435dc651dcc5b15ffb0138cab7f68b8e36ab1d0fbb908d25b0ef6a31cf9b91a------------------f4c50fbd510fcf7114b1731f------------------db8d11bd4f14a04721ac4a08------------------b24301b14b257a29099339179e3b17592718973d17983813943f14844931e69f19f6c616fcee1af6cb16d7900e733e29";
  // Accepted distance for each example above. Logs are close to the brown room wall, and TNT is close
  // to logs, so those need tighter limits than the detailed light ball.
  private static final double[] READY_LIMIT={50,50,50,42,55,40,24,45,60,60,50,40};
