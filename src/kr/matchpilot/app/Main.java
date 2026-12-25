@@ -1,0 +1,436 @@
+package kr.matchpilot.app;
+import android.app.*;
+import android.os.*;
+import android.content.*;
+import android.content.pm.PackageManager;
+import android.bluetooth.*;
+import android.view.*;
+import android.widget.*;
+import android.graphics.*;
+import android.graphics.drawable.GradientDrawable;
+import java.util.*;
+public class Main extends Activity {
+ static final int BG=0xff091627,PANEL=0xff193049,MINT=0xff58ebca,WHITE=0xfff6faff,MUTED=0xffc1d5ed,RED=0xffff937f;
+ final PairStatus pairing=new PairStatus();
+ String discovery="",deviceName="";
+ long nextCheck,nextRegister;
+ int retries;
+ PhoneFinder finder;Mouse mouse;Eye eye;SharedPreferences prefs;
+ boolean live,run,once,firstOK,lastOK,guard;
+ int x1,y1,x2,y2,spent,turns;float baseLight;int baseKnown;
+ int[] order=new int[Logic.names.length];boolean[] on=new boolean[order.length];
+ TextView msg,bt,status,dimensions;Button play,originalButton;
+ VideoPane pane;
+ LinearLayout controls;
+ boolean original;
+ void updateSize(){
+  ScreenSize s=pane.size;
+  if(s==null){dimensions.setText("영상 대기 중");return;}
+  dimensions.setText("수신 원본  "+s.w+" × "+s.h+"   ·   화면에 맞춤");
+ }
+ void toggleOriginal(){
+  if(!original&&(eye.rx==null||eye.prev==0||pane.size==null)){toast("아이폰 화면이 연결되면 원본을 볼 수 있습니다.");return;}
+  if(!original)halt("원본을 보는 동안 자동 조작을 중지합니다.");
+  showOriginal(!original);
+ }
+ void showOriginal(boolean show){
+  if(show==original)return;
+  original=show;eye.clearGrid();info();
+  originalButton.setText(show?"돌아가기":"원본 보기");
+  originalButton.setTextColor(show?BG:WHITE);originalButton.setBackground(bg(show?MINT:PANEL));
+  controls.setVisibility(show?View.GONE:View.VISIBLE);
+  dimensions.setVisibility(show?View.VISIBLE:View.GONE);updateSize();
+  if(!show)say("격자와 포인터 위치를 확인하세요.");
+ }
+ public void onBackPressed(){if(original)showOriginal(false);else super.onBackPressed();}
+ Locator.Grid sentGrid;
+ float ax,ay,bx,by;
+ char[] last,sent;long stableAt,waitUntil,started,lastFrame,acted;
+ int dp(int x){return Math.round(getResources().getDisplayMetrics().density*x);}
+ LinearLayout col(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
+ LinearLayout row(){LinearLayout l=new LinearLayout(this);l.setGravity(Gravity.CENTER_VERTICAL);return l;}
+ void share(LinearLayout l,View v,int weight){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,weight);p.setMargins(dp(3),dp(3),dp(3),dp(3));l.addView(v,p);}
+ TextView label(String s,int size,int color){TextView t=new TextView(this);t.setText(s);t.setTextColor(color);t.setTextSize(size);t.setPadding(dp(4),dp(3),dp(4),dp(3));return t;}
+ GradientDrawable bg(int color){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(13));return d;}
+ Button btn(String s,int color,Runnable f){Button b=new Button(this);b.setText(s);b.setTextSize(15);b.setAllCaps(false);b.setTypeface(Typeface.DEFAULT_BOLD);b.setTextColor(color==PANEL?WHITE:BG);b.setBackground(bg(color));b.setMinHeight(dp(45));b.setMinimumHeight(dp(45));b.setPadding(dp(3),dp(3),dp(3),dp(3));b.setOnClickListener(v->f.run());return b;}
+ void say(String s){msg.setText(s);}
+ void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
+ AlertDialog dialog(String title,LinearLayout l){ScrollView sc=new ScrollView(this);sc.addView(l);l.setPadding(dp(16),dp(8),dp(16),dp(12));return new AlertDialog.Builder(this).setTitle(title).setView(sc).setPositiveButton("닫기",null).show();}
+ void menu(String title,String[] list,java.util.function.IntConsumer f){new AlertDialog.Builder(this).setTitle(title).setItems(list,(d,i)->f.accept(i)).show();}
+ void read(){
+  prefs=getSharedPreferences("pilot",0);
+  x1=prefs.getInt("x1",32);y1=prefs.getInt("y1",195);x2=prefs.getInt("x2",346);y2=prefs.getInt("y2",510);spent=prefs.getInt("spent",0);
+  for(int i=0;i<order.length;i++){order[i]=prefs.getInt("ord"+i,i);on[i]=prefs.getBoolean("on"+i,i<7);}
+ }
+  public void onWindowFocusChanged(boolean focus){
+  super.onWindowFocusChanged(focus);
+  if(!focus&&run)halt("다른 창이 열려 중지했습니다.");
+ }
+ public void onCreate(Bundle b){
+  super.onCreate(b);read();mouse=new Mouse(this);
+  getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+  LinearLayout root=col();root.setBackgroundColor(BG);root.setPadding(dp(12),dp(8),dp(12),dp(10));
+  root.setOnApplyWindowInsetsListener((v,in)->{v.setPadding(dp(12)+in.getSystemWindowInsetLeft(),dp(6)+in.getSystemWindowInsetTop(),dp(12)+in.getSystemWindowInsetRight(),dp(8)+in.getSystemWindowInsetBottom());return in;});
+  LinearLayout top=row();TextView name=label("매치파일럿",18,WHITE);name.setTypeface(Typeface.DEFAULT_BOLD);share(top,name,10);
+  bt=label("연결 대기",13,MINT);bt.setGravity(Gravity.CENTER);share(top,bt,7);
+  originalButton=btn("원본 보기",PANEL,this::toggleOriginal);originalButton.setTextSize(14);share(top,originalButton,8);
+  share(top,btn("도움말",PANEL,this::help),7);root.addView(top);
+  VideoPane frame=pane=new VideoPane(this);TextureView view=new TextureView(this);eye=new Eye(this,view);
+  eye.auto=prefs.getBoolean("autoGrid",true);
+  eye.cols=prefs.getInt("cols",9);eye.rows=prefs.getInt("rows",9);
+  eye.box.set(prefs.getFloat("wifileft",.045f),prefs.getFloat("wifitop",.29f),prefs.getFloat("wifiright",.955f),prefs.getFloat("wifibottom",.71f));
+  frame.addView(view);frame.addView(eye);root.addView(frame,new LinearLayout.LayoutParams(-1,0,1));
+  dimensions=label("",14,MINT);dimensions.setGravity(Gravity.CENTER);dimensions.setVisibility(View.GONE);root.addView(dimensions);
+  controls=col();root.addView(controls);
+  status=label("",14,MINT);controls.addView(status);info();
+  msg=label("먼저 블루투스를 연결하고 Wi-Fi 화면 수신을 켜세요.",15,WHITE);msg.setLines(2);controls.addView(msg);
+  LinearLayout r=row();share(r,btn("연결",PANEL,this::connect),1);share(r,btn("Wi-Fi",PANEL,this::wifi),1);share(r,btn("격자",PANEL,this::grid),1);share(r,btn("포인터",PANEL,this::calibrate),1);share(r,btn("규칙",PANEL,this::rules),1);controls.addView(r);
+  r=row();share(r,btn("골드 기록",PANEL,this::budget),3);share(r,btn("한 수",PANEL,()->start(true)),2);
+  play=btn("자동 플레이",MINT,()->{if(run||mouse.active)halt("직접 중지했습니다.");else start(false);});share(r,play,5);controls.addView(r);
+  setContentView(root);
+  if(!allowed()||!modePermission())ask();
+  root.postDelayed(new Runnable(){public void run(){
+    if(isDestroyed())return;
+    if(run&&SystemClock.elapsedRealtime()-lastFrame>1500)halt("수신 영상이 멈춰 중지했습니다.");
+    if(live&&SystemClock.elapsedRealtime()>=nextCheck){
+     nextCheck=SystemClock.elapsedRealtime()+900;refreshDiscovery();
+    }
+    root.postDelayed(this,350);
+  }},350);
+ }
+ String[] permissions(){return Build.VERSION.SDK_INT>=31?new String[]{"android.permission.BLUETOOTH_CONNECT","android.permission.BLUETOOTH_ADVERTISE"}:new String[]{};}
+ boolean allowed(){for(String p:permissions())if(checkSelfPermission(p)!=PackageManager.PERMISSION_GRANTED)return false;return true;}
+ boolean modePermission(){
+  return Build.VERSION.SDK_INT<31||checkSelfPermission("android.permission.BLUETOOTH_SCAN")==PackageManager.PERMISSION_GRANTED;
+ }
+ void ask(){if(Build.VERSION.SDK_INT>=31)requestPermissions(new String[]{"android.permission.BLUETOOTH_CONNECT","android.permission.BLUETOOTH_ADVERTISE","android.permission.BLUETOOTH_SCAN"},1);}
+ void refreshDiscovery(){
+  if(!live||isDestroyed()||bt==null)return;
+  long now=SystemClock.elapsedRealtime();
+  String old=discovery;
+  boolean enabled=allowed()&&mouse.adapter!=null&&mouse.adapter.isEnabled();
+  int mode=PairStatus.UNKNOWN;
+  if(enabled){
+   try{
+    if(modePermission())mode=mouse.adapter.getScanMode()==BluetoothAdapter.SCAN_MODE_CONNECTABLE_DISCOVERABLE?PairStatus.VISIBLE:PairStatus.HIDDEN;
+    if(deviceName.isEmpty()){
+     String n=mouse.adapter.getName();if(n!=null)deviceName=n;
+    }
+   }catch(SecurityException ignored){mode=PairStatus.UNKNOWN;}
+  }
+  if(enabled&&mode==PairStatus.VISIBLE&&!mouse.registered&&!mouse.pending&&hasWindowFocus()&&retries<3&&now>=nextRegister){
+   retries++;nextRegister=now+2100;mouse.init();
+  }
+  discovery=(!enabled||mouse.ready()||pairing.result<0&&mode!=PairStatus.VISIBLE)?"":pairing.title(mode,mouse.registered,false,now);
+  if(!discovery.equals(old)){eye.invalidate();btUpdate();}
+ }
+ 
+ public void onRequestPermissionsResult(int request,String[] p,int[] r){super.onRequestPermissionsResult(request,p,r);if(!allowed())say("근처 기기 권한이 필요합니다. 연결을 눌러 재시도하세요.");else{if(live){mouse.init();}btUpdate();}}
+ protected void onResume(){
+  super.onResume();live=true;nextCheck=0;
+  if(allowed())mouse.init();
+  btUpdate();refreshDiscovery();
+ }
+ protected void onPause(){
+  live=false;
+  if(run||mouse.active)off("조작을 멈췄습니다. 위치를 다시 확인하세요.");
+  super.onPause();
+ }
+ protected void onStop(){
+  if(finder!=null&&finder.target==null)finder.close();
+  if(PairStatus.closeReceiver(true,eye.rx!=null))eye.close();
+  super.onStop();
+ }
+ protected void onDestroy(){if(finder!=null)finder.close();mouse.close();super.onDestroy();}
+ public boolean onKeyDown(int k,KeyEvent e){if((run||mouse.active)&&(k==24||k==25||k==4)){halt("긴급 정지");return true;}return super.onKeyDown(k,e);}
+ void resetCheck(){firstOK=lastOK=false;last=null;eye.tip=null;info();}
+ void saveBox(){RectF b=eye.box;prefs.edit().putFloat("wifileft",b.left).putFloat("wifiright",b.right).putFloat("wifitop",b.top).putFloat("wifibottom",b.bottom).putInt("cols",eye.cols).putInt("rows",eye.rows).apply();}
+ void info(){status.setText((eye.auto&&eye.tracker.lock==null?"판 탐색 중":(eye.auto?"자동 ":"수동 ")+eye.cols+"×"+eye.rows)+" · "+(run?"실행 중  "+turns+"수":firstOK&&lastOK?"위치 확인됨":"위치 확인 필요")+" · "+String.format(Locale.US,"%,d / 2,800 G",spent));}
+ void btUpdate(){bt.setText(!allowed()?"권한 필요":mouse.ready()?"연결됨":mouse.registered?"연결 준비됨":"연결 대기");}
+ void off(String s){resetCheck();halt(s);}
+ void halt(String s){mouse.cancel();run=false;sent=null;eye.tip=null;eye.invalidate();play.setText("자동 플레이");play.setBackground(bg(MINT));info();say(s);}
+ void help(){
+  if(run||mouse.active)halt("도움말을 열어 멈췄습니다.");
+
+  LinearLayout l=col();
+  for(String s:new String[]{"아이폰은 화면을 보내고 갤럭시는 블루투스 마우스 역할을 합니다. 이 앱은 시험판입니다. 자동 플레이는 운영사 제재 대상이 될 수 있습니다.",
+  "게임 위아래가 잘릴 때","원본 보기는 수신한 영상 전체를 회색 테두리 안에 표시합니다. 원본에서도 상단이나 하단이 빠지면 아이폰 송출 화면을 확인하세요. 이미 잘려서 전송된 부분은 복원할 수 없습니다.",
+  "아이폰 송출 설정","화면 맞춤 옵션이 있으면 전체가 보이게 조정하세요. PRISM Live Studio에서는 스크린캐스트 › 화면 설정 › 장면 편집에서 세로 방향을 선택하고 화면 전체를 방송 영역 안에 넣으세요. 양쪽에 여백이 있어도 됩니다. 내 갤럭시의 Custom RTMP만 선택하세요.",
+  "1   연결","아이폰에서 AssistiveTouch를 켠 다음 설정 첫 화면의 Bluetooth 메뉴로 돌아오세요. 갤럭시에서 연결 › 갤럭시에서 아이폰 찾기를 눌러 내 아이폰을 선택합니다. 번호가 일치하면 양쪽에서 승인하세요.",
+  "2   Wi-Fi 화면 공유","개인 Wi-Fi에 두 기기를 연결하고 이 앱의 Wi-Fi › 수신 시작을 누르세요. 아이폰의 ScreenStream 앱에서 Custom RTMP를 선택하고 Wi-Fi를 다시 눌러 주소와 키 보기를 선택한 뒤 입력하세요. 다른 방송 대상은 끄세요. 마이크는 끄고 세로 H.264로 화면 방송을 시작하세요. 방송 중 기기 전체 화면이 전달됩니다.",
+  "3   전체 화면 자동 인식","아이폰에서 게임을 열면 전체 화면에서 블록 간격과 위치를 찾습니다. 민트색 격자와 블록 중심을 확인하세요. ?는 제외합니다. 판이 가려지거나 일부만 잡히면 격자 › 수동 설정을 이용하세요.",
+  "4   블록과 포인터","특수 블록 또는 잘못 인식한 칸을 눌러 모양을 등록하세요. L 라이트볼 · T TNT · P 프로펠러 · R 로켓 · X 목표. 등록한 모양은 앱을 종료하면 지워집니다.",
+  "포인터에서 표시한 두 칸의 중심을 직접 확인합니다. 한 수를 먼저 시험한 뒤 자동 플레이를 누르세요. 같은 연결에서 판이 바뀌면 격자와 포인터 위치를 확인하고 다시 시작하세요.",
+  "5   멈추기","중지 또는 공기계 음량 버튼으로 멈춥니다. 화면 방송은 아이폰에서 따로 종료하세요. 광고나 골드 사용은 아이폰에서 직접 진행하세요. 공기계는 광고를 재생하거나 골드를 결제하지 않습니다. 화면 오인식에 대비해 지켜보며 사용하세요."})
+   l.addView(label(s,s.length()<20?18:15,s.length()<20?MINT:WHITE));
+  dialog("처음 사용하는 방법",l);
+ }
+ void wifi(){
+  halt("Wi-Fi 화면 수신 · 같은 개인 네트워크에서만 사용하세요.");
+  LinearLayout l=col();
+  if(eye.rx==null){
+   l.addView(label("아이폰에서 전체 화면이 전송됩니다. 이 연결은 암호화되지 않습니다. 신뢰하는 개인 Wi-Fi만 사용하고 알림 미리보기를 끄세요.",16,WHITE));
+   l.addView(label("먼저 블루투스를 연결한 뒤 수신을 시작하세요. 아이폰의 ScreenStream 앱에서 Custom RTMP를 선택하세요. 외부 방송 대상은 선택하지 마세요.",15,MUTED));
+   Button go=btn("수신 시작",MINT,()->{});l.addView(go);
+   AlertDialog dlg=dialog("아이폰 화면 받기",l);
+   go.setOnClickListener(v->{dlg.dismiss();eye.listen();});
+  }else{
+   Receiver current=eye.rx;
+   TextView url=label("서버 주소와 키를 숨겼습니다.",16,WHITE);
+   TextView key=label("캡처 전에는 숨김 상태를 확인하세요.",15,MUTED);
+   l.addView(url);l.addView(key);
+   Button toggle=btn("주소와 키 보기",MINT,()->{});l.addView(toggle);
+   Runnable hide=()->{
+    url.setText("서버 주소와 키를 숨겼습니다.");key.setText("캡처 전에는 숨김 상태를 확인하세요.");
+    toggle.setText("주소와 키 보기");toggle.setSelected(false);
+   };
+   toggle.setOnClickListener(v->{
+    toggle.removeCallbacks(hide);
+    if(toggle.isSelected()||current!=eye.rx||current.stopped){hide.run();return;}
+    url.setText(current.url());key.setText("스트림 키   "+current.pin);
+    toggle.setText("주소와 키 숨기기");toggle.setSelected(true);toggle.postDelayed(hide,60000);
+   });
+   l.addView(label("주소 입력란이 하나면 주소 끝에 / 와 키를 붙이세요. 아이폰에서 H.264 세로 화면 방송을 시작합니다. 새로 수신할 때 키가 바뀝니다.",15,MUTED));
+   Button end=btn("수신 종료",RED,()->{});l.addView(end);
+   AlertDialog dlg=dialog("Wi-Fi 수신 중",l);
+   dlg.setOnDismissListener(d->{toggle.removeCallbacks(hide);hide.run();});
+   end.setOnClickListener(v->{dlg.dismiss();eye.close();say("수신 종료 · 아이폰에서도 방송을 종료하세요.");});
+  }
+ }
+ void connect(){
+  halt("블루투스 연결 상태를 확인하세요.");
+  boolean permission=allowed();
+  boolean enabled=permission&&mouse.adapter!=null&&mouse.adapter.isEnabled();
+  if(enabled)mouse.init();
+  LinearLayout panel=col();
+  panel.addView(label("매치파일럿  0.3.0",14,MUTED));
+  if(enabled&&!modePermission())panel.addView(btn("검색 상태 확인 권한 요청",PANEL,()->ask()));
+  panel.addView(label(Build.VERSION.SDK_INT<31?"근처 기기  ·  별도 요청 없음":permission?"근처 기기  ·  허용됨":"근처 기기  ·  허용 필요",17,permission?MINT:RED));
+  TextView statusLine=label("",15,WHITE);panel.addView(statusLine);
+  TextView note=label("",15,MUTED);panel.addView(note);
+  Button find=btn("갤럭시에서 아이폰 찾기",MINT,()->{});find.setVisibility(View.GONE);panel.addView(find);
+  Button action=btn("아이폰에서 갤럭시 찾기",PANEL,()->{});panel.addView(action);
+  LinearLayout extra=row();panel.addView(extra);
+  AlertDialog dlg=dialog("아이폰 연결",panel);
+  if(!permission){
+   statusLine.setText("마우스 연결과 검색 허용에 필요합니다.");
+   note.setText("허용 창이 뜨지 않으면 앱 설정에서 권한 › 근처 기기를 확인하세요.");
+   action.setText("근처 기기 권한 요청");action.setOnClickListener(v->{dlg.dismiss();ask();});
+   share(extra,btn("앱 설정 열기",PANEL,()->{dlg.dismiss();startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,android.net.Uri.parse("package:"+getPackageName())));}),1);
+   return;
+  }
+  if(mouse.adapter==null){statusLine.setText("블루투스 장치를 찾을 수 없습니다.");action.setVisibility(View.GONE);return;}
+  if(!enabled){
+   statusLine.setText("블루투스가 꺼져 있습니다.");note.setText("켜고 나서 연결을 다시 눌러 주세요.");
+   action.setText("블루투스 켜기");action.setOnClickListener(v->{dlg.dismiss();startActivity(new Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE));});return;
+  }
+  find.setOnClickListener(v->{
+   dlg.dismiss();
+   if(finder!=null)finder.close();
+   finder=new PhoneFinder(this);finder.open();
+  });
+  Runnable update=new Runnable(){
+   long start=SystemClock.elapsedRealtime();
+   public void run(){
+    if(!dlg.isShowing()||isDestroyed())return;
+    if(!allowed()||!mouse.adapter.isEnabled()){dlg.dismiss();btUpdate();return;}
+    find.setVisibility(Build.VERSION.SDK_INT>=31&&mouse.registered&&!mouse.ready()?View.VISIBLE:View.GONE);
+    if(mouse.ready()){
+     statusLine.setText("아이폰이 맞는지 기기 이름을 확인하세요.");
+     String n=mouse.phone.getName();note.setText("연결된 기기   "+(n==null?"이름 없음":n)+"\n아이폰에 포인터가 보이면 닫고 Wi-Fi를 누르세요.");
+     action.setText("현재 연결 끊기");action.setOnClickListener(v->{dlg.dismiss();if(mouse.ready())mouse.hid.disconnect(mouse.phone);});
+     extra.setVisibility(View.GONE);
+    }else if(mouse.registered){
+     statusLine.setText("마우스 기능 준비됨"+(discovery.isEmpty()?"":"\n"+discovery));
+     note.setText("아이폰에서 설정 › Bluetooth 화면을 열어 두고 아래 첫 번째 버튼을 누르세요. 아이폰에서 검색하려면 두 번째 버튼을 선택하세요.");
+     action.setText("아이폰에서 갤럭시 찾기 · 120초");action.setOnClickListener(v->{
+      dlg.dismiss();
+      try{startActivityForResult(new Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE).putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION,120),42);}
+      catch(RuntimeException e){say("검색 허용 요청 실패 · 근처 기기 권한을 확인하세요.");}
+     });
+     extra.setVisibility(View.VISIBLE);
+    }else{
+     boolean slow=SystemClock.elapsedRealtime()-start>5500;
+     statusLine.setText(slow?"마우스 기능 등록을 확인하지 못했습니다.":"블루투스 마우스 기능을 확인 중입니다.");
+     note.setText(slow?"다른 마우스 앱을 종료하고 다시 시도하세요. 기기에 따라 지원하지 않을 수 있습니다.":"이 화면에서 잠시 기다리세요.");
+     action.setText(slow?"다시 확인":"확인 중");action.setOnClickListener(v->{dlg.dismiss();connect();});
+     extra.setVisibility(View.GONE);action.setEnabled(slow);
+    }
+    if(mouse.registered)action.setEnabled(true);
+    action.postDelayed(this,650);
+   }
+  };
+  share(extra,btn("이미 페어링한 기기에서 선택",PANEL,()->{dlg.dismiss();pairedDevices();}),1);
+  dlg.setOnDismissListener(d->action.removeCallbacks(update));update.run();
+ }
+ protected void onActivityResult(int request,int result,Intent data){
+  super.onActivityResult(request,result,data);
+  if(request==42){
+   pairing.finish(result,SystemClock.elapsedRealtime());deviceName="";retries=0;nextRegister=0;
+   say(result>0?"아이폰의 AssistiveTouch › 기기 › Bluetooth 기기에서 갤럭시를 찾으세요.":"검색 허용 취소 또는 실패 · 연결을 다시 눌러 주세요.");
+   nextCheck=0;refreshDiscovery();
+  }
+ }
+ void pairedDevices(){
+  if(!allowed()||!mouse.registered||mouse.hid==null)return;
+  ArrayList<BluetoothDevice> devices=new ArrayList<>(mouse.adapter.getBondedDevices());
+  if(devices.isEmpty()){say("저장된 기기가 없습니다. 새 아이폰과 연결을 선택하세요.");return;}
+  ArrayList<String> items=new ArrayList<>();
+  for(BluetoothDevice d:devices){String name=d.getName();items.add(name==null?"이름 없는 기기":name);}
+  menu("내 아이폰만 선택하세요",items.toArray(new String[0]),i->{
+   if(!allowed()||!mouse.registered||mouse.hid==null||mouse.ready())return;
+   say(mouse.hid.connect(devices.get(i))?"아이폰 연결 요청 중":"아이폰에서 직접 연결하세요.");
+  });
+ }
+ void grid(){
+  halt("격자 설정에서 인식 방식을 선택하세요.");
+  menu("퍼즐판 인식",new String[]{"전체 화면 자동 인식 · 다시 찾기","수동 설정 · 칸 수와 범위 조정","등록한 블록 모양 지우기"},i->{
+   if(i==2){eye.refs.clear();last=null;say("등록한 모양을 지웠습니다.");return;}
+   boolean automatic=i==0;
+   boolean changed=eye.auto!=automatic;
+   eye.auto=automatic;eye.clearGrid();
+   prefs.edit().putBoolean("autoGrid",automatic).apply();
+   if(changed||!automatic)resetCheck();else info();
+   if(automatic)say("화면 전체에서 블록의 간격과 위치를 찾습니다.");
+   else{saveBox();manualGrid();}
+  });
+ }
+ void manualGrid(){
+  halt("퍼즐판의 가로와 세로 칸 수를 맞추세요.");
+  LinearLayout l=col();
+  for(int i=0;i<2;i++){
+   final boolean horiz=i==0;LinearLayout row=row();TextView count=label((horiz?"가로  ":"세로  ")+(horiz?eye.cols:eye.rows)+"칸",18,WHITE);share(row,count,3);
+   for(int d:new int[]{-1,1})share(row,btn(d<0?"−":"＋",PANEL,()->{
+    int n=Math.max(4,Math.min(14,(horiz?eye.cols:eye.rows)+d));if(horiz)eye.cols=n;else eye.rows=n;
+    eye.board=null;eye.samples=null;resetCheck();saveBox();count.setText((horiz?"가로  ":"세로  ")+n+"칸");
+   }),1);
+   l.addView(row);
+  }
+  l.addView(label("빈칸까지 포함해 판 전체를 세세요. 화면의 민트색 두 모서리를 움직여 맞춥니다.",15,MUTED));
+  l.addView(btn("학습한 블록 모두 지우기",PANEL,()->{eye.refs.clear();toast("기본 색상 인식으로 돌아갑니다.");}));dialog("격자 설정",l);
+ }
+ void teach(float[] f,int k){
+  menu((k/eye.cols+1)+"행 "+(k%eye.cols+1)+"열 · 같은 모양에 적용",Logic.labels,i->{
+   eye.refs.put(Logic.codes.charAt(i),f);last=null;say(Logic.labels[i]+" 모양을 등록했습니다. 인식한 칸을 확인하세요.");
+  });
+ }
+ void rules(){
+  halt("켜 둔 항목만 위에서부터 적용합니다.");
+  LinearLayout all=col();all.addView(label("항목을 눌러 사용 여부를 바꾸세요. 올림으로 우선순위를 높입니다. 맞는 수가 없으면 중지합니다.",15,MUTED));LinearLayout list=col();all.addView(list);showRules(list);dialog("플레이 규칙",all);
+ }
+ void showRules(LinearLayout list){
+  list.removeAllViews();
+  for(int i=0;i<order.length;i++){
+   int n=i,id=order[i];LinearLayout r=row();CheckBox check=new CheckBox(this);check.setText(Logic.names[id]);check.setChecked(on[id]);check.setTextSize(15);check.setTextColor(WHITE);
+   check.setOnCheckedChangeListener((v,b)->{on[id]=b;prefs.edit().putBoolean("on"+id,b).apply();});share(r,check,5);
+   Button up=btn("올림",PANEL,()->{if(n==0)return;order[n]=order[n-1];order[n-1]=id;prefs.edit().putInt("ord"+n,order[n]).putInt("ord"+(n-1),id).apply();showRules(list);});
+   if(n==0)up.setVisibility(View.INVISIBLE);share(r,up,2);list.addView(r);
+  }
+ }
+ void budget(){
+  halt("이동 소진 · 광고 보상이 있으면 먼저 이용하세요.");
+  LinearLayout l=col();TextView sum=label("",20,MINT);l.addView(sum);l.addView(label("아이폰에서 광고 보상을 먼저 확인하세요. 직접 사용한 골드만 기록합니다. 기록 한도는 한 판에 2,800골드입니다. 게임 지출을 차단할 수는 없습니다.",15,WHITE));
+  Button add=btn("",MINT,()->{});l.addView(add);Runnable refresh=()->{
+   int n=Logic.nextCost(spent);sum.setText(String.format(Locale.US,"%,d / 2,800 골드",spent));add.setEnabled(n!=0);add.setText(n==0?"기록 한도 도달":String.format(Locale.US,"%,d골드 사용 기록",n));prefs.edit().putInt("spent",spent).apply();info();
+  };refresh.run();add.setOnClickListener(v->{spent+=Logic.nextCost(spent);refresh.run();});
+  LinearLayout r=row();share(r,btn("기록 취소",PANEL,()->{spent=spent==2800?900:0;refresh.run();}),1);
+  share(r,btn("새 판 시작",PANEL,()->{spent=0;refresh.run();if(!eye.auto)resetCheck();}),1);l.addView(r);dialog("한 판 골드 기록",l);
+ }
+ void calibrate(){
+  halt("두 끝점이 각 칸의 중심에 와야 합니다.");
+  if(!mouse.ready()){say("먼저 연결에서 아이폰과 페어링하세요.");return;}
+  final Locator.Grid ref=eye.tracker.lock;
+  if(eye.auto&&(ref==null||eye.board==null||SystemClock.elapsedRealtime()-lastFrame>650)){
+   say("판이 잡히고 민트색 격자가 나타나면 포인터를 누르세요.");return;
+  }
+  final int[] points=eye.auto?ref.anchors():new int[]{0,eye.cols*eye.rows-1};
+  if(eye.auto){
+   resetCheck();ax=ref.x(points[0]);ay=ref.y(points[0]);bx=ref.x(points[1]);by=ref.y(points[1]);
+  }
+  LinearLayout l=col();
+  if(eye.auto)l.addView(label("민트색 격자의 왼쪽 위가 1행 1열입니다. 빈칸도 포함해 세세요. 두 위치를 기준으로 새 판의 좌표를 계산합니다.",15,MUTED));
+  l.addView(label("테스트는 클릭 없이 이동만 합니다. 아이폰에서 원형 포인터가 각 칸의 정중앙에 오도록 값을 조절하세요. 오른쪽·아래로 보내려면 값을 늘립니다.",15,WHITE));
+  for(int i=0;i<2;i++){
+   boolean first=i==0;String point=eye.auto?(points[i]/eye.cols+1)+"행 "+(points[i]%eye.cols+1)+"열 중심":first?"왼쪽 위 첫 칸":"오른쪽 아래 끝 칸";
+   l.addView(label(point,17,MINT));
+   Button confirm=btn("중심 일치 확인",PANEL,()->{});confirm.setEnabled(false);confirm.setAlpha(.4f);
+   for(int j=0;j<2;j++){
+    boolean x=j==0;LinearLayout r=row();TextView val=label((x?"가로 ":"세로 ")+(first?(x?x1:y1):(x?x2:y2)),15,WHITE);share(r,val,3);
+    for(int d:new int[]{-20,-2,2,20})share(r,btn((d>0?"+":"")+d,PANEL,()->{
+     if(mouse.active)return;
+     int n=Math.max(0,Math.min(1600,(first?(x?x1:y1):(x?x2:y2))+d));
+     if(first){firstOK=false;if(x)x1=n;else y1=n;}else{lastOK=false;if(x)x2=n;else y2=n;}
+     confirm.setEnabled(false);confirm.setAlpha(.4f);confirm.setText("중심 일치 확인");
+     val.setText((x?"가로 ":"세로 ")+n);info();
+    }),2);l.addView(r);
+   }
+   LinearLayout r=row();
+   share(r,btn("위치 시험",MINT,()->{
+    if(mouse.active||!mouse.ready())return;
+    if(first)firstOK=false;else lastOK=false;info();
+    confirm.setEnabled(false);confirm.setAlpha(.4f);toast("포인터 이동 중 · 음량 버튼으로 중단");
+    mouse.move(first?x1:x2,first?y1:y2,0,0,()->{confirm.setEnabled(true);confirm.setAlpha(1);toast("아이폰에서 중심을 확인하세요.");});
+   }),1);
+   confirm.setOnClickListener(v->{if(mouse.active||!mouse.ready())return;if(eye.auto&&(!ref.same(eye.tracker.lock)||SystemClock.elapsedRealtime()-lastFrame>650)){resetCheck();toast("화면이 바뀌었습니다. 닫고 다시 시험하세요.");return;}
+    if(first)firstOK=true;else lastOK=true;confirm.setText("확인 완료");info();
+    prefs.edit().putInt("x1",x1).putInt("x2",x2).putInt("y1",y1).putInt("y2",y2).apply();
+   });share(r,confirm,1);l.addView(r);
+  }
+  dialog("포인터 보정",l).setOnDismissListener(d->{mouse.cancel();if(firstOK&&lastOK)say("위치를 확인했습니다. 먼저 한 수를 시험하세요.");});
+ }
+ int cx(int n){if(eye.auto)return Locator.map(eye.tracker.lock.x(n),ax,bx,x1,x2);return x1+Math.round((x2-x1)*(n%eye.cols)/(float)(eye.cols-1));}
+ int cy(int n){if(eye.auto)return Locator.map(eye.tracker.lock.y(n),ay,by,y1,y2);return y1+Math.round((y2-y1)*(n/eye.cols)/(float)(eye.rows-1));}
+ void start(boolean one){
+  if(original)return;
+  if(run||mouse.active){halt("직접 중지했습니다.");return;}
+  if(!mouse.ready()){say("연결에서 아이폰과 먼저 연결하세요.");return;}
+  if(eye.auto&&eye.tracker.lock==null){say("화면 수신과 격자를 확인하세요. 판을 찾은 뒤 시작할 수 있습니다.");return;}
+  if(!firstOK||!lastOK||x2-x1<eye.cols*5||y2-y1<eye.rows*5){say("포인터에서 두 위치를 시험하고 확인하세요.");return;}
+  if(eye.rx==null||eye.rx.stopped||SystemClock.elapsedRealtime()-lastFrame>650){say("Wi-Fi에서 아이폰 화면을 먼저 연결하세요.");return;}
+  if(eye.board==null||!Logic.stable(eye.board,eye.cols)){say("판 인식 불안정 · 격자와 색상, 잘못 인식된 칸을 확인하세요.");return;}
+  if(Logic.choose(eye.board,eye.cols,order,on)==null){say("현재 규칙에 해당하는 수가 없습니다.");return;}
+  if(!one&&!guard){
+   new AlertDialog.Builder(this).setTitle("아이폰 실제 조작").setMessage("버튼이나 결제 화면이 뜨면 즉시 중지하세요. 잘못 인식하면 엉뚱한 위치가 눌릴 수 있습니다. 운영사 제재 위험이 있습니다. 지금 한 판에서 최대 50수까지 시도합니다.").setPositiveButton("시작",(d,i)->{play.postDelayed(()->{if(live&&hasWindowFocus()){guard=true;start(false);guard=false;}},280);}).setNegativeButton("취소",null).show();return;
+  }
+  baseLight=light();baseKnown=known(eye.board);once=one;run=true;sent=null;last=null;turns=0;started=waitUntil=SystemClock.elapsedRealtime();
+  play.setText("즉시 중지");play.setBackground(bg(RED));info();say("퍼즐판이 멈출 때까지 기다리는 중입니다.");
+ }
+ int diff(char[] a,char[] b){if(a==null||b==null||a.length!=b.length)return 999;int n=0;for(int i=0;i<a.length;i++)if(a[i]!=b[i])n++;return n;}
+ float light(){
+  if(eye.samples==null)return 0;
+  float v=0;for(float[] f:eye.samples)for(float channel:f)v+=channel;
+  return v/(eye.samples.length*147);
+ }
+ int known(char[] b){int k=0;for(char c:b)if(Logic.basic(c)||Logic.power(c))k++;return k;}
+ boolean similar(char[] b){float n=light();return n>baseLight*.74f&&n<baseLight*1.32f&&known(b)>=baseKnown*.72f;}
+ boolean dragAllowed(){
+  return run&&(!eye.auto||sentGrid!=null&&sentGrid.same(eye.tracker.lock))&&eye.rx!=null&&!eye.rx.stopped&&firstOK&&lastOK&&eye.tip!=null&&eye.board!=null&&sent!=null&&SystemClock.elapsedRealtime()-lastFrame<550&&similar(eye.board)&&diff(sent,eye.board)<=1&&eye.board[eye.tip.a]==sent[eye.tip.a]&&eye.board[eye.tip.b]==sent[eye.tip.b];
+ }
+ void scan(char[] b,long t){
+  lastFrame=t;
+  if(!run){if(!mouse.active)eye.tip=Logic.stable(b,eye.cols)?Logic.choose(b,eye.cols,order,on):null;return;}
+  if(mouse.active||t<waitUntil)return;
+  if(!mouse.ready()){halt("블루투스 연결이 끊겼습니다.");return;}
+  if(t-started>13000){halt("인식 시간 초과 · 광고와 골드는 아이폰에서 직접 확인하세요.");return;}
+  if(diff(last,b)>1){stableAt=t;last=b;return;}
+  if(t-stableAt<950)return;
+  if(!similar(b)){halt("밝기 또는 인식한 블록 수가 달라져 중지했습니다.");return;}
+  if(!Logic.stable(b,eye.cols)){halt("안정적인 퍼즐판이 아닙니다. 팝업과 격자를 확인하세요.");return;}
+  if(sent!=null&&diff(sent,b)<2){
+   if(t-started>5000)halt("블록 이동이 확인되지 않아 중지했습니다. 포인터를 다시 맞추세요.");return;
+  }
+  Logic.Move m=Logic.choose(b,eye.cols,order,on);
+  if(m==null){halt("일치하는 규칙이 없어 멈췄습니다.");return;}
+  if(last[m.a]!=b[m.a]||last[m.b]!=b[m.b]){last=b;stableAt=t;return;}
+  int sx=cx(m.a),sy=cy(m.a),ex=cx(m.b),ey=cy(m.b);
+  if(sx<0||sy<0||ex>1600||ey>1600||ex-sx+ey-sy<5){
+   halt("좌표 범위를 벗어났습니다. 포인터를 다시 맞추세요.");return;
+  }
+  sentGrid=eye.tracker.lock;sent=b.clone();eye.tip=m;
+  say(Logic.names[m.id]+"  ·  "+(m.a/eye.cols+1)+"행 "+(m.a%eye.cols+1)+"열에서 "+(m.b-m.a==1?"오른쪽":"아래")+"으로");
+  mouse.move(sx,sy,ex-sx,ey-sy,()->{
+   turns++;info();if(once||turns>=50){halt(turns+"수 전송 · 아이폰에서 실제 이동을 확인하세요.");return;}
+   started=SystemClock.elapsedRealtime();waitUntil=started+1550;last=null;eye.tip=null;say("다음 판 상태를 확인하고 있습니다.");
+  });
+ }
+}

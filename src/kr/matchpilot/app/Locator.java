@@ -1,0 +1,165 @@
+package kr.matchpilot.app;
+import java.util.*;
+
+// Pixel measurements are made on the downsampled stream, before drawing any UI overlays.
+final class Locator {
+ final int w,h;
+ final byte[] mask;
+ final int[] q;
+ final ArrayList<Dot> dots=new ArrayList<>();
+ Locator(int w,int h){this.w=w;this.h=h;mask=new byte[w*h];q=new int[w*h];}
+ static final class Dot {
+  final float x,y,dx,dy; final int hue;
+  Dot(float x,float y,float dx,float dy,int hue){this.x=x;this.y=y;this.dx=dx;this.dy=dy;this.hue=hue;}
+ }
+ static int code(int p){
+  int r=(p>>16)&255,g=(p>>8)&255,b=p&255;
+  if(r>132&&g*100<r*53&&b*100<r*64)return 1;
+  if(b>137&&b-r>86&&b-g>45&&g>=43&&r<112)return 2;
+  if(g>123&&g-r>45&&g-b>38)return 3;
+  if(r>175&&g>118&&g*10>r*6&&r-b>95&&g-b>55&&r>=g-12)return 4;
+  if(b>140&&r>90&&r-g>44&&b-g>58)return 5;
+  return 0;
+ }
+ int offer(int n,byte c,int i){if(mask[n]==c){mask[n]=0;q[i++]=n;}return i;}
+ void blobs(int[] p){
+  dots.clear();
+  int limit=w*h;
+  for(int i=0;i<limit;i++)mask[i]=(byte)code(p[i]);
+  for(int i=0;i<limit;i++){
+   byte c=mask[i];if(c==0)continue;
+   q[0]=i;mask[i]=0;
+   int lo=i%w,hi=lo,top=i/w,end=top,n=1;
+   for(int j=0;j<n;j++){
+    int id=q[j],x=id%w,y=id/w;
+    lo=Math.min(x,lo);hi=Math.max(hi,x);end=Math.max(end,y);
+    if(x>0)n=offer(id-1,c,n);if(x+1<w)n=offer(id+1,c,n);
+    if(y>0)n=offer(id-w,c,n);if(y+1<h)n=offer(id+w,c,n);
+   }
+   int bw=hi-lo+1,bh=end-top+1;
+   if(bw<12||bh<12||bw>w*.26f||bh>h*.20f||bw<bh*.50||bh<bw*.58||n<bw*bh*.40||n<95)continue;
+   int core=0,valid=0;
+   for(int y=top+bh/5;y<=end-bh/5;y+=2)for(int x=lo+bw/5;x<=hi-bw/5;x+=2){
+    core++;if(code(p[y*w+x])==c)valid++;
+   }
+   if(c==1&&valid<core*.51||valid<core*.34)continue;
+   if(dots.size()<250)dots.add(new Dot((lo+hi+1)*.5f,(top+end+1)*.5f,bw,bh,c));
+  }
+ }
+ static final class Grid {
+  final float left,top,dx,dy;
+  final int cols,rows;
+  final char[] base;
+  Grid(float l,float t,float u,float v,int c,int r){
+   left=l;top=t;dx=u;dy=v;cols=c;rows=r;
+   base=new char[c*r];Arrays.fill(base,'?');
+  }
+  float right(){return left+dx*cols;}
+  float bottom(){return top+dy*rows;}
+  float x(int i){return left+(i%cols+.5f)*dx;}
+  float y(int i){return top+(i/cols+.5f)*dy;}
+  int[] anchors(){
+   int a=0,b=base.length-1,score=-1;
+   for(int i=0;i<base.length;i++)if(base[i]!='?')
+    for(int j=i+1;j<base.length;j++)if(base[j]!='?'){
+     int w=j%cols-i%cols,h=j/cols-i/cols;
+     if(w>=cols/2&&h>=rows/2&&w*h>score){score=w*h;a=i;b=j;}
+    }
+   return new int[]{a,b};
+  }
+  boolean same(Grid g){
+   return g!=null&&g.cols==cols&&g.rows==rows&&Math.abs(left-g.left)<dx*.14&&Math.abs(top-g.top)<dy*.14
+    &&Math.abs(right()-g.right())<dx*.14&&Math.abs(bottom()-g.bottom())<dy*.14;
+  }
+ }
+ static final class Tracker {
+  Grid lock,candidate;int ticks;
+  void reset(){candidate=lock=null;ticks=0;}
+  boolean see(Grid g){
+   if(g==null){reset();return false;}
+   if(g.same(lock))return true;
+   lock=null;
+   if(!g.same(candidate)){candidate=g;ticks=1;return false;}
+   if(++ticks>=3){lock=g;candidate=null;ticks=0;return true;}
+   return false;
+  }
+ }
+ // Two independent pitch votes allow for letterboxing and nonuniform downsampling.
+ float pitch(boolean horizontal){
+  int[] count=new int[145];
+  for(int i=0;i<dots.size();i++){
+   Dot a=dots.get(i);
+   for(int j=0;j<i;j++){
+    Dot b=dots.get(j);float x=Math.abs(a.x-b.x),y=Math.abs(a.y-b.y);
+    float gap=horizontal?x:y,drift=horizontal?y:x;
+    if(gap<17||gap>135||drift>gap*.135f)continue;
+    float u=horizontal?a.dx:a.dy,v=horizontal?b.dx:b.dy;
+    if(Math.min(u,v)<gap*.57f||Math.max(u,v)>gap*1.03f)continue;
+    count[Math.round(gap)]++;
+   }
+  }
+  int best=0;float step=0;
+  for(int i=17;i<=135;i++){
+   int pad=Math.max(2,i/16);int n=0,sum=0;
+   for(int k=i-pad;k<=i+pad;k++){n+=count[k];sum+=count[k]*k;}
+   if(n>best){best=n;step=sum/(float)n;}
+  }
+  return best>=3?step:0;
+ }
+ static boolean size(Dot d,float u,float v){return d.dx>=u*.54&&d.dy>=v*.54&&d.dx<=u*1.04&&d.dy<=v*1.04;}
+ static int index(float x,float origin,float pitch){return Math.round((x-origin)/pitch);}
+ static boolean aligns(Dot d,float x,float y,float u,float v){
+  float fx=(d.x-x)/u,fy=(d.y-y)/v;
+  return Math.abs(fx-Math.round(fx))<.145&&Math.abs(fy-Math.round(fy))<.145;
+ }
+ Grid locate(int[] pixels){
+  blobs(pixels);
+  if(dots.size()<9||dots.size()>235)return null;
+  float u=pitch(true),v=pitch(false);
+  if(u<=0||v<=0||u/v<.58||u/v>1.40)return null;
+  ArrayList<Dot> good=new ArrayList<>();
+  for(Dot d:dots)if(size(d,u,v))good.add(d);
+  int hits=0;Dot anchor=null;
+  for(Dot a:good){
+   int n=0;for(Dot d:good)if(aligns(d,a.x,a.y,u,v))n++;
+   if(n>hits){hits=n;anchor=a;}
+  }
+  if(hits<9)return null;
+  float x=anchor.x,y=anchor.y;
+  for(int step=0;step<2;step++){
+   int n=0;double sx=0,sy=0,xx=0,yy=0,ix=0,iy=0,ixx=0,iyy=0;
+   for(Dot d:good)if(aligns(d,x,y,u,v)){
+    int a=index(d.x,x,u),b=index(d.y,y,v);n++;
+    sx+=d.x;sy+=d.y;xx+=a*d.x;yy+=b*d.y;ix+=a;iy+=b;ixx+=a*a;iyy+=b*b;
+   }
+   if(n<9||n*ixx-ix*ix<1||n*iyy-iy*iy<1)return null;
+   u=(float)((n*xx-ix*sx)/(n*ixx-ix*ix));v=(float)((n*yy-iy*sy)/(n*iyy-iy*iy));
+   x=(float)((sx-u*ix)/n);y=(float)((sy-v*iy)/n);
+  }
+  int[] nx=new int[129],ny=new int[129];
+  for(Dot d:good)if(aligns(d,x,y,u,v)){
+   nx[64+index(d.x,x,u)]++;ny[64+index(d.y,y,v)]++;
+  }
+  int l=129,r=-1,t=129,b=-1;
+  for(int i=0;i<129;i++){
+   if(nx[i]>=2){l=Math.min(l,i);r=Math.max(r,i);}
+   if(ny[i]>=2){t=Math.min(t,i);b=Math.max(b,i);}
+  }
+  int cols=r-l+1,rows=b-t+1;
+  if(cols<4||rows<4||cols>14||rows>14)return null;
+  float left=x+(l-64.5f)*u,top=y+(t-64.5f)*v;
+  if(left<-u*.16||top<-v*.16||left+cols*u>w+u*.16||top+rows*v>h+v*.16)return null;
+  Grid g=new Grid(left/w,top/h,u/w,v/h,cols,rows);
+  int filled=0,colors=0;
+  for(Dot d:good)if(aligns(d,x,y,u,v)){
+   int i=64+index(d.x,x,u)-l,j=64+index(d.y,y,v)-t;
+   if(i<0||j<0||i>=cols||j>=rows)continue;
+   if(g.base[j*cols+i]=='?')filled++;
+   g.base[j*cols+i]=" rbgyv".charAt(d.hue);colors|=1<<d.hue;
+  }
+  return filled>=9&&filled>=cols*rows*.30&&Integer.bitCount(colors)>=3?g:null;
+ }
+ static int map(float relative,float lo,float hi,int low,int high){
+  return Math.round(low+(high-low)*(relative-lo)/(hi-lo));
+ }
+}
