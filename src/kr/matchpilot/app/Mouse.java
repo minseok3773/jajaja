@@ -9,15 +9,10 @@ final class Mouse implements BluetoothProfile.ServiceListener {
  BluetoothAdapter adapter;BluetoothHidDevice hid;BluetoothDevice phone;
  boolean registered,opened,pending,active,down;
  int job,sent,failed;
- // Report ID 2 is the boot-protocol mouse. Using it in the descriptor too keeps one report valid
- // whichever protocol the phone selects. ID 1 would be read as a keyboard in boot mode.
- static final byte ID=2;
+ int kind;boolean swap;
  int protocol=-1,asked,joins,drops,moved;
- String detail(){return "진단 "+(protocol<0?"요청 없음":protocol==0?"부트":"리포트")+" · 문의 "+asked+"회 · 연결 "+joins+" · 끊김 "+drops+" · 전송 "+sent+" · 실패 "+failed+" · 손 "+moved;}
- static final byte[] DESC={5,1,9,2,(byte)161,1,(byte)133,ID,9,1,(byte)161,0,
-  5,9,25,1,41,3,21,0,37,1,117,1,(byte)149,3,(byte)129,2,117,5,(byte)149,1,(byte)129,1,
-  5,1,9,48,9,49,21,(byte)129,37,127,117,8,(byte)149,2,(byte)129,6,(byte)192,(byte)192};
- Mouse(Main a){this.a=a;BluetoothManager bm=a.getSystemService(BluetoothManager.class);adapter=bm==null?null:bm.getAdapter();}
+ String detail(){return "진단 "+MouseFormat.NAME[kind].charAt(0)+" · "+(protocol<0?"요청 없음":protocol==0?"부트":"리포트")+" · 문의 "+asked+"회 · 연결 "+joins+" · 끊김 "+drops+" · 전송 "+sent+" · 실패 "+failed+" · 손 "+moved;}
+ Mouse(Main a){this.a=a;kind=Math.max(0,Math.min(MouseFormat.COUNT-1,a.prefs.getInt("mouseKind",0)));BluetoothManager bm=a.getSystemService(BluetoothManager.class);adapter=bm==null?null:bm.getAdapter();}
  void init(){
   if(adapter==null||!adapter.isEnabled()){a.say("블루투스를 켠 뒤 연결을 눌러 주세요.");return;}
   if(hid!=null){if(!registered)register();return;}
@@ -35,9 +30,11 @@ final class Mouse implements BluetoothProfile.ServiceListener {
  void register(){
   if(hid==null||pending||registered||!a.live)return;
   try{
-   pending=hid.registerApp(new BluetoothHidDeviceAppSdpSettings("MatchPilot","Pointer","MatchPilot",BluetoothHidDevice.SUBCLASS1_MOUSE,DESC),null,null,a.getMainExecutor(),new BluetoothHidDevice.Callback(){
+   pending=hid.registerApp(new BluetoothHidDeviceAppSdpSettings("MatchPilot","Pointer","MatchPilot",kind==2?BluetoothHidDevice.SUBCLASS1_MOUSE:BluetoothHidDevice.SUBCLASS1_COMBO,MouseFormat.descriptor(kind)),null,
+     new BluetoothHidDeviceAppQosSettings(BluetoothHidDeviceAppQosSettings.SERVICE_BEST_EFFORT,800,9,0,11250,BluetoothHidDeviceAppQosSettings.MAX),a.getMainExecutor(),new BluetoothHidDevice.Callback(){
     public void onAppStatusChanged(BluetoothDevice d,boolean ok){
       if(a.isDestroyed()||hid==null)return;pending=false;registered=ok;
+      if(!ok&&swap){swap=false;lost("신호 방식을 바꿨습니다.");main.postDelayed(()->register(),500);return;}
       if(!ok){lost("블루투스 등록 해제 · 연결을 눌러 주세요.");return;}
       a.btUpdate();a.nextCheck=0;a.eye.invalidate();if(a.finder==null&&a.pairing.result<0)a.say("마우스 기능 준비 완료 · 연결 › 갤럭시에서 아이폰 찾기를 누르세요.");
       for(BluetoothDevice dev:hid.getConnectedDevices())onConnectionStateChanged(dev,BluetoothProfile.STATE_CONNECTED);
@@ -46,13 +43,15 @@ final class Mouse implements BluetoothProfile.ServiceListener {
      if(state==BluetoothProfile.STATE_CONNECTED){
       if(phone!=null&&!phone.equals(d)){if(hid!=null)hid.disconnect(d);return;}
       if(phone==null)joins++;
-      phone=d;a.off("마우스 연결됨 · 아이폰 포인터를 확인한 후 Wi-Fi를 누르세요.");a.btUpdate();a.eye.invalidate();
+      phone=d;protocol=-1;a.off("마우스 연결됨 · 아이폰 포인터를 확인한 후 Wi-Fi를 누르세요.");a.btUpdate();a.eye.invalidate();
      }else if(state==BluetoothProfile.STATE_DISCONNECTED&&d.equals(phone)){drops++;lost("연결이 끊겨 중지했습니다.");}
     }
     public void onGetReport(BluetoothDevice d,byte type,byte id,int size){
      if(hid==null)return;
      asked++;
-     if(id==ID||id==0)hid.replyReport(d,type,ID,new byte[]{(byte)(down?1:0),0,0});
+     if(type!=BluetoothHidDevice.REPORT_TYPE_INPUT)hid.reportError(d,BluetoothHidDevice.ERROR_RSP_UNSUPPORTED_REQ);
+     else if(id==MouseFormat.ID||id==0)hid.replyReport(d,type,(byte)MouseFormat.ID,bytes(down?1:0,0,0));
+     else if(id==1&&kind!=2)hid.replyReport(d,type,id,new byte[8]);
      else hid.reportError(d,BluetoothHidDevice.ERROR_RSP_INVALID_RPT_ID);
     }
     public void onSetProtocol(BluetoothDevice d,byte value){protocol=value;}
@@ -64,9 +63,20 @@ final class Mouse implements BluetoothProfile.ServiceListener {
    if(!pending)a.say("마우스 기능 등록에 실패했습니다.");
   }catch(Exception e){pending=false;a.say("블루투스 권한과 기기 지원 여부를 확인하세요.");}
  }
+ byte[] bytes(int b,int x,int y){return MouseFormat.report(kind,protocol==0,b,x,y);}
+ // The phone keeps the old description with its bond, so a change needs a new pairing.
+ void use(int next){
+  cancel();kind=next;joins=drops=moved=asked=sent=failed=0;protocol=-1;
+  a.prefs.edit().putInt("mouseKind",next).apply();
+  if(hid==null){init();return;}
+  if(!registered){register();return;}
+  swap=true;
+  try{if(!hid.unregisterApp()){swap=false;a.say("신호 방식 변경 실패 · 앱을 완전히 닫고 다시 여세요.");}}
+  catch(RuntimeException e){swap=false;a.say("블루투스 권한을 확인하세요.");}
+ }
  boolean ready(){return registered&&hid!=null&&phone!=null;}
  boolean report(int buttons,int x,int y){
-  try{if(ready()&&hid.sendReport(phone,ID,new byte[]{(byte)buttons,(byte)x,(byte)y})){sent++;down=buttons!=0;return true;}}catch(Exception ignored){}
+  try{if(ready()&&hid.sendReport(phone,MouseFormat.ID,bytes(buttons,x,y))){sent++;down=buttons!=0;return true;}}catch(Exception ignored){}
   failed++;
   return false;
  }

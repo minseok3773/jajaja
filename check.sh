@@ -24,3 +24,5 @@ for size in 720x1280 720x1560 1080x1920 1170x2532 540x1170 586x1266;do
   ffmpeg -v error -y -f lavfi -i color=c=red:s="$size" -frames:v 1 -pix_fmt yuv420p -c:v libx264 -profile:v "$profile" -f h264 "out/test-$size.h264"
 done
 java -cp out/tests kr.matchpilot.app.ScreenCheck out/test-*.h264
+java -m jdk.compiler/com.sun.tools.javac.Main -encoding UTF-8 -d out/tests src/kr/matchpilot/app/MouseFormat.java tests/MouseCheck.java
+java -cp out/tests kr.matchpilot.app.MouseCheck

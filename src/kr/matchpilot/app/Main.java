@@ -216,14 +216,30 @@ public class Main extends Activity {
   share(r,btn("보통",PANEL,()->mouse.sway(20,18,()->{})),1);
   share(r,btn("크게",PANEL,()->mouse.sway(60,30,()->{})),1);l.addView(r);
   TextView state=label("",14,MINT);l.addView(state);
+  AlertDialog[] self=new AlertDialog[1];
+  l.addView(btn("안 움직임 · 다른 신호 방식으로 바꾸기",PANEL,()->{self[0].dismiss();mouseKind();}));
   l.addView(btn("안 움직일 때 확인할 것",PANEL,this::pointerHelp));
-  AlertDialog dlg=dialog("포인터 움직임 시험",l);
+  AlertDialog dlg=self[0]=dialog("포인터 움직임 시험",l);
   dlg.setOnDismissListener(d->mouse.cancel());
   state.post(new Runnable(){public void run(){
    if(!dlg.isShowing()||isDestroyed())return;
    state.setText((mouse.ready()?"연결됨":"연결 끊김")+(mouse.active?" · 움직이는 중":"")+"\n"+mouse.detail());
    state.postDelayed(this,300);
   }});
+ }
+ void mouseKind(){
+  LinearLayout l=col();
+  l.addView(label("하나씩 바꿔 시험합니다. 바꾼 뒤에는 양쪽 블루투스에서 서로를 지우고 다시 연결해야 합니다.",16,WHITE));
+  AlertDialog[] self=new AlertDialog[1];
+  for(int i=0;i<MouseFormat.COUNT;i++){
+   int k=i;boolean now=k==mouse.kind;
+   l.addView(btn(MouseFormat.NAME[k]+(now?"  ·  사용 중":""),now?MINT:PANEL,()->{
+    self[0].dismiss();if(now)return;
+    halt("신호 방식을 바꿨습니다. 다시 페어링하세요.");mouse.use(k);
+    need("이제 양쪽에서 연결을 지우세요","1. 아이폰 설정 › Bluetooth › 갤럭시 옆 ⓘ › 이 기기 지우기\n2. 갤럭시 블루투스 설정에서 아이폰 등록 해제\n3. 매치파일럿으로 돌아와 연결 › 갤럭시에서 아이폰 찾기","갤럭시 블루투스 설정 열기",()->startActivity(new Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)));
+   }));
+  }
+  self[0]=dialog("마우스 신호 방식",l);
  }
  void pointerHelp(){
   LinearLayout l=col();
