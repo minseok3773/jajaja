@@ -26,6 +26,8 @@ public class Checks {
   check("?r??r?rbr?r?",3,13);
   Arrays.fill(allowed,false);ok(choose("LLLT",4)==null);
   Arrays.fill(allowed,true);ok(choose("TLLL",4).id==0);
+  // Board from a received frame: the light ball under the TNT must beat ordinary matches.
+  Logic.Move best=choose("RrrgrPrgrgrTgyyrL?ryyy?yryT?yr",5);ok(best.id==1&&best.a==11&&best.b==16);
   order[0]=1;order[1]=0;ok(choose("TLLL",4).id==1);
   ok(choose("???L"+"L???",4)==null);
   ok(!Logic.stable("rrrrrrrrrrrrrrrr".toCharArray(),4));
