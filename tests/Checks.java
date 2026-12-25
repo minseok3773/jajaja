@@ -33,7 +33,7 @@ public class Checks {
   ok(!Logic.stable("????????????????".toCharArray(),4));
   ok(Logic.nextCost(0)==900&&Logic.nextCost(900)==1900&&Logic.nextCost(2800)==0&&Logic.nextCost(100)==0);
   ok(Logic.color(rgb(232,35,48))==0);ok(Logic.color(rgb(25,93,231))==1);ok(Logic.color(rgb(36,189,57))==2);ok(Logic.color(rgb(240,184,18))==3);ok(Logic.color(rgb(165,43,222))==4);ok(Logic.color(rgb(80,90,80))==-1);
-  Map<Character,float[]> refs=new HashMap<>();refs.put('L',rgb(100,110,100));ok(Logic.classify(rgb(110,106,112),refs)=='L');
+  Shapes shapes=new Shapes();shapes.add('L',rgb(100,110,100));ok(shapes.find(rgb(110,106,112))=='L');
   for(int t=0;t<1600;t++){
    int w=4+r.nextInt(11),h=4+r.nextInt(11);char[] b=new char[w*h];
    for(int i=0;i<b.length;i++)b[i]=Logic.codes.charAt(r.nextInt(Logic.codes.length()));

@@ -53,6 +53,13 @@ public class Main extends Activity {
  TextView label(String s,int size,int color){TextView t=new TextView(this);t.setText(s);t.setTextColor(color);t.setTextSize(size);t.setPadding(dp(4),dp(3),dp(4),dp(3));return t;}
  GradientDrawable bg(int color){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(13));return d;}
  Button btn(String s,int color,Runnable f){Button b=new Button(this);b.setText(s);b.setTextSize(15);b.setAllCaps(false);b.setTypeface(Typeface.DEFAULT_BOLD);b.setTextColor(color==PANEL?WHITE:BG);b.setBackground(bg(color));b.setMinHeight(dp(45));b.setMinimumHeight(dp(45));b.setPadding(dp(3),dp(3),dp(3),dp(3));b.setOnClickListener(v->f.run());return b;}
+ String version(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(PackageManager.NameNotFoundException e){return "";}}
+ void saveShapes(){prefs.edit().putString("shapes",eye.shapes.save()).apply();last=null;}
+ void clearShapes(){
+  if(eye.shapes.size()==0){say("등록한 모양이 없습니다.");return;}
+  new AlertDialog.Builder(this).setTitle("등록한 모양을 모두 지울까요?").setMessage("저장된 예시 "+eye.shapes.size()+"개를 지우고 기본 색상 인식으로 돌아갑니다.")
+   .setPositiveButton("지우기",(d,i)->{eye.shapes.clear();saveShapes();say("등록한 모양을 지웠습니다.");}).setNegativeButton("취소",null).show();
+ }
  void say(String s){msg.setText(s);}
  void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
  AlertDialog dialog(String title,LinearLayout l){ScrollView sc=new ScrollView(this);sc.addView(l);l.setPadding(dp(16),dp(8),dp(16),dp(12));return new AlertDialog.Builder(this).setTitle(title).setView(sc).setPositiveButton("닫기",null).show();}
@@ -76,7 +83,7 @@ public class Main extends Activity {
   originalButton=btn("원본 보기",PANEL,this::toggleOriginal);originalButton.setTextSize(14);share(top,originalButton,8);
   share(top,btn("도움말",PANEL,this::help),7);root.addView(top);
   VideoPane frame=pane=new VideoPane(this);TextureView view=new TextureView(this);eye=new Eye(this,view);
-  eye.auto=prefs.getBoolean("autoGrid",true);
+  eye.auto=prefs.getBoolean("autoGrid",true);eye.shapes.load(prefs.getString("shapes",null));
   eye.cols=prefs.getInt("cols",9);eye.rows=prefs.getInt("rows",9);
   eye.box.set(prefs.getFloat("wifileft",.045f),prefs.getFloat("wifitop",.29f),prefs.getFloat("wifiright",.955f),prefs.getFloat("wifibottom",.71f));
   frame.addView(view);frame.addView(eye);root.addView(frame,new LinearLayout.LayoutParams(-1,0,1));
@@ -159,7 +166,7 @@ public class Main extends Activity {
   "1   연결","아이폰에서 AssistiveTouch를 켠 다음 설정 첫 화면의 Bluetooth 메뉴로 돌아오세요. 갤럭시에서 연결 › 갤럭시에서 아이폰 찾기를 눌러 내 아이폰을 선택합니다. 번호가 일치하면 양쪽에서 승인하세요.",
   "2   Wi-Fi 화면 공유","개인 Wi-Fi에 두 기기를 연결하고 이 앱의 Wi-Fi › 수신 시작을 누르세요. 아이폰의 ScreenStream 앱에서 Custom RTMP를 선택하고 Wi-Fi를 다시 눌러 주소와 키 보기를 선택한 뒤 입력하세요. 다른 방송 대상은 끄세요. 마이크는 끄고 세로 H.264로 화면 방송을 시작하세요. 방송 중 기기 전체 화면이 전달됩니다.",
   "3   전체 화면 자동 인식","아이폰에서 게임을 열면 전체 화면에서 블록 간격과 위치를 찾습니다. 민트색 격자와 블록 중심을 확인하세요. ?는 제외합니다. 판이 가려지거나 일부만 잡히면 격자 › 수동 설정을 이용하세요.",
-  "4   블록과 포인터","특수 블록 또는 잘못 인식한 칸을 눌러 모양을 등록하세요. L 라이트볼 · T TNT · P 프로펠러 · R 로켓 · X 목표. 등록한 모양은 앱을 종료하면 지워집니다.",
+  "4   블록과 포인터","특수 블록 또는 잘못 인식한 칸을 눌러 모양을 등록하세요. L 라이트볼 · T TNT · P 프로펠러 · R 로켓 · X 목표. 종류마다 최근 예시 4개까지 저장하며 앱을 다시 열어도 유지합니다. 로켓처럼 방향이나 색이 다른 모양은 각각 등록하세요. 같은 색 블록과 모양이 크게 다른 칸은 ?로 제외합니다.",
   "포인터에서 표시한 두 칸의 중심을 직접 확인합니다. 한 수를 먼저 시험한 뒤 자동 플레이를 누르세요. 같은 연결에서 판이 바뀌면 격자와 포인터 위치를 확인하고 다시 시작하세요.",
   "5   멈추기","중지 또는 공기계 음량 버튼으로 멈춥니다. 화면 방송은 아이폰에서 따로 종료하세요. 광고나 골드 사용은 아이폰에서 직접 진행하세요. 공기계는 광고를 재생하거나 골드를 결제하지 않습니다. 화면 오인식에 대비해 지켜보며 사용하세요."})
    l.addView(label(s,s.length()<20?18:15,s.length()<20?MINT:WHITE));
@@ -203,7 +210,7 @@ public class Main extends Activity {
   boolean enabled=permission&&mouse.adapter!=null&&mouse.adapter.isEnabled();
   if(enabled)mouse.init();
   LinearLayout panel=col();
-  panel.addView(label("매치파일럿  0.3.0",14,MUTED));
+  panel.addView(label("매치파일럿  "+version(),14,MUTED));
   if(enabled&&!modePermission())panel.addView(btn("검색 상태 확인 권한 요청",PANEL,()->ask()));
   panel.addView(label(Build.VERSION.SDK_INT<31?"근처 기기  ·  별도 요청 없음":permission?"근처 기기  ·  허용됨":"근처 기기  ·  허용 필요",17,permission?MINT:RED));
   TextView statusLine=label("",15,WHITE);panel.addView(statusLine);
@@ -284,8 +291,8 @@ public class Main extends Activity {
  }
  void grid(){
   halt("격자 설정에서 인식 방식을 선택하세요.");
-  menu("퍼즐판 인식",new String[]{"전체 화면 자동 인식 · 다시 찾기","수동 설정 · 칸 수와 범위 조정","등록한 블록 모양 지우기"},i->{
-   if(i==2){eye.refs.clear();last=null;say("등록한 모양을 지웠습니다.");return;}
+  menu("퍼즐판 인식",new String[]{"전체 화면 자동 인식 · 다시 찾기","수동 설정 · 칸 수와 범위 조정","등록한 블록 모양 지우기 · "+eye.shapes.size()+"개"},i->{
+   if(i==2){clearShapes();return;}
    boolean automatic=i==0;
    boolean changed=eye.auto!=automatic;
    eye.auto=automatic;eye.clearGrid();
@@ -307,11 +314,17 @@ public class Main extends Activity {
    l.addView(row);
   }
   l.addView(label("빈칸까지 포함해 판 전체를 세세요. 화면의 민트색 두 모서리를 움직여 맞춥니다.",15,MUTED));
-  l.addView(btn("학습한 블록 모두 지우기",PANEL,()->{eye.refs.clear();toast("기본 색상 인식으로 돌아갑니다.");}));dialog("격자 설정",l);
+  l.addView(btn("학습한 블록 모두 지우기",PANEL,this::clearShapes));dialog("격자 설정",l);
  }
  void teach(float[] f,int k){
-  menu((k/eye.cols+1)+"행 "+(k%eye.cols+1)+"열 · 같은 모양에 적용",Logic.labels,i->{
-   eye.refs.put(Logic.codes.charAt(i),f);last=null;say(Logic.labels[i]+" 모양을 등록했습니다. 인식한 칸을 확인하세요.");
+  String[] items=Arrays.copyOf(Logic.labels,Logic.labels.length+1);
+  items[items.length-1]="이 칸의 등록 해제";
+  menu((k/eye.cols+1)+"행 "+(k%eye.cols+1)+"열 · 같은 모양에 적용",items,i->{
+   if(i==Logic.labels.length){
+    boolean found=eye.shapes.forget(f);if(found)saveShapes();
+    say(found?"이 모양의 등록을 해제했습니다.":"이 칸에 등록된 모양이 없습니다.");return;
+   }
+   eye.shapes.add(Logic.codes.charAt(i),f);saveShapes();say(Logic.labels[i]+" 모양을 등록했습니다. 인식한 칸을 확인하세요.");
   });
  }
  void rules(){

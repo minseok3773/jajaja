@@ -18,7 +18,7 @@ final class Eye extends View implements TextureView.SurfaceTextureListener {
  }
  int cols=9,rows=9,drag=-1;
  RectF box=new RectF(.05f,.29f,.95f,.705f);
- Map<Character,float[]> refs=new LinkedHashMap<>();
+ final Shapes shapes=new Shapes();
  char[] board;float[][] samples;Logic.Move tip;
  Eye(Main a,TextureView view){super(a);this.a=a;this.view=view;view.setSurfaceTextureListener(this);}
  void fit(ScreenSize size){
@@ -77,11 +77,9 @@ final class Eye extends View implements TextureView.SurfaceTextureListener {
      a.info();
     }
    }else if(board==null)a.say("격자에서 칸 수를 정하고 민트색 모서리를 퍼즐판에 맞추세요.");
-   samples=new float[cols*rows][];board=new char[samples.length];
-   for(int i=0;i<board.length;i++){
-    samples[i]=read(i);
-    board[i]=detected==null?Logic.classify(samples[i],refs):Logic.classify(samples[i],refs,detected.base[i]);
-   }
+   samples=new float[cols*rows][];
+   for(int i=0;i<samples.length;i++)samples[i]=read(i);
+   board=shapes.read(samples,detected==null?null:detected.base);
    a.scan(board,t);invalidate();
   }catch(RuntimeException ex){notice("화면 분석 중단 · 수신을 다시 시작하세요.",true);}
  }

@@ -22,15 +22,6 @@ final class Logic {
    return -1;
  }
  static double dist(float[] a,float[] b){double d=0;for(int i=0;i<a.length;i++){double v=a[i]-b[i];d+=v*v;}return Math.sqrt(d/a.length);}
- static char classify(float[] f,Map<Character,float[]> refs){
-   return classify(f,refs,(char)0);
- }
- static char classify(float[] f,Map<Character,float[]> refs,char fallback){
-   double low=30;char k=0;
-   for(Map.Entry<Character,float[]> e:refs.entrySet()){double d=dist(f,e.getValue());if(d<low){k=e.getKey();low=d;}}
-   if(k!=0)return k;if(fallback!=0)return fallback;
-   int n=color(f);return n<0?'?':codes.charAt(n);
- }
  static class Move {
   int a,b,id,rank,score;Move(int a,int b,int id,int rank,int score){this.a=a;this.b=b;this.id=id;this.rank=rank;this.score=score;}
  }

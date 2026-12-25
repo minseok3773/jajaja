@@ -1,0 +1,54 @@
+package kr.matchpilot.app;
+import java.util.*;
+class ShapeCheck{
+ static int count;
+ static final Random r=new Random(11);
+ static void ok(boolean b){if(!b)throw new AssertionError("shape check "+count);count++;}
+ static float[] cell(int rgb,int noise){
+  float[] f=new float[147];
+  for(int i=0;i<147;i++)f[i]=Math.max(0,Math.min(255,((rgb>>(16-i%3*8))&255)+(noise==0?0:r.nextInt(noise*2+1)-noise)));
+  return f;
+ }
+ // Red rim, bright patterned centre: close to the light ball that was read as a red block.
+ static float[] ball(){
+  float[] f=cell(0xd72531,4);
+  for(int y=1;y<6;y++)for(int x=1;x<6;x++){int n=(y*7+x)*3;f[n]=245;f[n+1]=(x+y)%2==0?235:120;f[n+2]=(x+y)%2==0?240:60;}
+  return f;
+ }
+ public static void main(String[] args){
+  Shapes s=new Shapes();float[] ball=ball(),tnt=cell(0x883020,0);
+  ok(s.find(ball)==0);
+  s.add('L',ball);ok(s.find(ball)=='L');
+  s.add('T',ball);ok(s.find(ball)=='T'&&s.size()==1);
+  float[] across=cell(0x40a0ff,0),down=cell(0xffa040,0);
+  s.add('R',across);s.add('R',down);ok(s.find(across)=='R'&&s.find(down)=='R'&&s.size()==3);
+  for(int i=0;i<9;i++)s.add('P',cell(0x101010*(i+3),0));
+  int n=0;for(Shapes.Shape x:s.list)if(x.kind=='P')n++;ok(n==Shapes.LIMIT&&s.find(ball)=='T');
+  Shapes copy=new Shapes();copy.load(s.save());
+  ok(copy.size()==s.size()&&copy.save().equals(s.save())&&copy.find(across)=='R');
+  ok(copy.forget(across)&&copy.find(across)==0&&!copy.forget(across));
+  for(String bad:new String[]{null,"","2;Lff","1;L","1;Q"+new String(new char[294]).replace('\0','0'),"1;L"+new String(new char[294]).replace('\0','z'),";;;","한글"}){
+   copy.load(bad);ok(copy.size()==0);
+  }
+  copy.load(s.save()+";broken");ok(copy.size()==s.size());
+
+  int[] colors={0xd72531,0x176be5,0x2bbe52,0xfbc629};
+  for(int t=0;t<200;t++){
+   float[][] samples=new float[49][];char[] base=new char[49];
+   for(int i=0;i<49;i++){int c=(i%7+i/7)%4;samples[i]=cell(colors[c],12);base[i]="rbgy".charAt(c);}
+   Shapes none=new Shapes();ok(Arrays.equals(none.read(samples,base),base));
+   ok(Arrays.equals(none.read(samples,null),base));
+   int at=r.nextInt(49);base[at]='r';samples[at]=ball();
+   char[] got=none.read(samples,base);
+   for(int i=0;i<49;i++)ok(got[i]==(i==at?'?':base[i]));
+   none.add('L',samples[at]);got=none.read(samples,base);
+   for(int i=0;i<49;i++)ok(got[i]==(i==at?'L':base[i]));
+   // A user-registered ordinary colour must not be overruled.
+   none.add('r',samples[at]);ok(none.read(samples,base)[at]=='r');
+  }
+  // Too few blocks to form a reliable group: keep the colour.
+  float[][] few={cell(0xd72531,2),cell(0xd72531,2),ball()};
+  ok(new String(new Shapes().read(few,"rrr".toCharArray())).equals("rrr"));
+  System.out.println("PASS "+count+" shape registration, storage and outlier checks");
+ }
+}
