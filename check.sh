@@ -26,3 +26,5 @@ done
 java -cp out/tests kr.matchpilot.app.ScreenCheck out/test-*.h264
 java -m jdk.compiler/com.sun.tools.javac.Main -encoding UTF-8 -d out/tests src/kr/matchpilot/app/MouseFormat.java tests/MouseCheck.java
 java -cp out/tests kr.matchpilot.app.MouseCheck
+java -m jdk.compiler/com.sun.tools.javac.Main -encoding UTF-8 -d out/tests src/kr/matchpilot/app/Pace.java tests/PaceCheck.java
+java -cp out/tests kr.matchpilot.app.PaceCheck

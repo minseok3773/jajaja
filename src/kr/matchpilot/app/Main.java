@@ -17,7 +17,7 @@ public class Main extends Activity {
  int retries;
  PhoneFinder finder;Mouse mouse;Eye eye;SharedPreferences prefs;
  final PlayLog log=new PlayLog();long afterAt;
- boolean live,run,once,firstOK,lastOK,guard;
+ volatile boolean live;boolean run,once,firstOK,lastOK,guard;
  int x1,y1,x2,y2,spent,turns;float baseLight;int baseKnown;
  int[] order=new int[Logic.names.length];boolean[] on=new boolean[order.length];
  TextView msg,bt,status,dimensions;Button play,originalButton;

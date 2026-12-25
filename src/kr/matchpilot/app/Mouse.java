@@ -3,15 +3,17 @@ import android.bluetooth.*;
 import android.content.*;
 import android.os.*;
 import java.util.*;
+import java.util.concurrent.*;
 final class Mouse implements BluetoothProfile.ServiceListener {
  final Main a;
  final Handler main=new Handler(Looper.getMainLooper());
- BluetoothAdapter adapter;BluetoothHidDevice hid;BluetoothDevice phone;
- boolean registered,opened,pending,active,down;
- int job,sent,failed;
+ BluetoothAdapter adapter;volatile BluetoothHidDevice hid;volatile BluetoothDevice phone;
+ final Object lock=new Object();final Pace pace=new Pace();volatile String why="중지했습니다.";
+ volatile boolean registered,active,down;boolean opened,pending;
+ volatile int job,sent,failed;
  int kind;boolean swap;
- int protocol=-1,asked,joins,drops,moved;
- String detail(){return "진단 "+MouseFormat.NAME[kind].charAt(0)+" · "+(protocol<0?"요청 없음":protocol==0?"부트":"리포트")+" · 문의 "+asked+"회 · 연결 "+joins+" · 끊김 "+drops+" · 전송 "+sent+" · 실패 "+failed+" · 손 "+moved;}
+ volatile int protocol=-1;int asked,joins,drops,moved;
+ String detail(){return "진단 "+MouseFormat.NAME[kind].charAt(0)+" · "+(protocol<0?"요청 없음":protocol==0?"부트":"리포트")+" · 문의 "+asked+"회 · 연결 "+joins+" · 끊김 "+drops+" · 전송 "+sent+" · 실패 "+failed+" · 손 "+moved+" · 지연 "+pace.worst;}
  Mouse(Main a){this.a=a;kind=Math.max(0,Math.min(MouseFormat.COUNT-1,a.prefs.getInt("mouseKind",0)));BluetoothManager bm=a.getSystemService(BluetoothManager.class);adapter=bm==null?null:bm.getAdapter();}
  void init(){
   if(adapter==null||!adapter.isEnabled()){a.say("블루투스를 켠 뒤 연결을 눌러 주세요.");return;}
@@ -75,12 +77,12 @@ final class Mouse implements BluetoothProfile.ServiceListener {
   catch(RuntimeException e){swap=false;a.say("블루투스 권한을 확인하세요.");}
  }
  boolean ready(){return registered&&hid!=null&&phone!=null;}
- boolean report(int buttons,int x,int y){
+ boolean report(int buttons,int x,int y){synchronized(lock){
   try{if(ready()&&hid.sendReport(phone,MouseFormat.ID,bytes(buttons,x,y))){sent++;down=buttons!=0;return true;}}catch(Exception ignored){}
   failed++;
   return false;
- }
- void cancel(){job++;active=false;if(down)report(0,0,0);down=false;}
+ }}
+ void cancel(){synchronized(lock){job++;active=false;if(down)report(0,0,0);down=false;}}
  void close(){cancel();try{if(hid!=null){if(registered)hid.unregisterApp();adapter.closeProfileProxy(BluetoothProfile.HID_DEVICE,hid);}}catch(Exception ignored){}}
  // Each replay starts at the top-left corner. Keep report size and cadence uniform.
  void axis(ArrayList<int[]> q,int distance,boolean x,int button){
@@ -111,18 +113,29 @@ final class Mouse implements BluetoothProfile.ServiceListener {
   if(active)return;
   if(report(button,Math.max(-127,Math.min(127,x)),Math.max(-127,Math.min(127,y))))moved++;
  }
+ // Steps leave from their own thread. Picture analysis on the main thread used to delay them unevenly.
  void send(ArrayList<int[]> q,Runnable done){
   int token=++job;active=true;sent=failed=0;
-  main.post(new Runnable(){int n;
-   public void run(){
-    if(job!=token)return;
-    if(!a.live||!ready()){a.halt("중지 · 연결을 확인하세요.");return;}
-    if(n==q.size()){active=false;done.run();return;}
-    int[] r=q.get(n++);
-    if(r[0]==1&&!down&&!a.dragAllowed()){a.halt("화면이 달라져 드래그를 취소했습니다.");return;}
-    if(!report(r[0],r[1],r[2])){a.halt("전송 실패 · 연결을 확인하세요.");return;}
-    main.postDelayed(this,r[3]);
-   }
-  });
+  Thread t=new Thread(()->{
+   android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_DISPLAY);
+   boolean ok=pace.play(q,r->step(token,r));
+   main.post(()->{if(job!=token)return;if(ok){active=false;done.run();}else a.halt(why);});
+  },"mouse");
+  t.setDaemon(true);t.start();
+ }
+ boolean step(int token,int[] r){
+  if(job!=token)return false;
+  if(r[0]==1&&!down){ // the board check reads screen state, so it runs on the main thread
+   boolean[] fine={false};CountDownLatch wait=new CountDownLatch(1);
+   main.post(()->{try{fine[0]=job==token&&a.dragAllowed();}finally{wait.countDown();}});
+   try{if(!wait.await(1500,TimeUnit.MILLISECONDS)||!fine[0]){why="화면이 달라져 드래그를 취소했습니다.";return false;}}
+   catch(InterruptedException e){return false;}
+  }
+  synchronized(lock){
+   if(job!=token)return false;
+   if(!a.live||!ready()){why="중지 · 연결을 확인하세요.";return false;}
+   if(!report(r[0],r[1],r[2])){why="전송 실패 · 연결을 확인하세요.";return false;}
+   return true;
+  }
  }
 }
