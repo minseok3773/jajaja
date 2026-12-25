@@ -47,9 +47,9 @@ class ShapeCheck{
    none.add('r',samples[at]);ok(none.read(samples,base)[at]=='r');
   }
  // Built-in examples: right count, clearly apart, tolerant to stream noise, and safe from a wrong label.
-  ok(Shapes.ready.size()==12);
+  ok(Shapes.ready.size()==18);
   for(Shapes.Shape a:Shapes.ready.list){
-   for(Shapes.Shape b:Shapes.ready.list)ok(a==b||Logic.dist(a.data,b.data)>45);
+   for(Shapes.Shape b:Shapes.ready.list)ok(a.kind==b.kind||Logic.dist(a.data,b.data)>45);
    float[] seen=a.data.clone();for(int i=0;i<147;i++)seen[i]=seen[i]!=seen[i]?90:Math.max(0,Math.min(255,seen[i]+r.nextInt(41)-20));
    for(int i=0;i<147;i++)if(a.data[i]!=a.data[i])seen[i]=a.data[0];
    Shapes user=new Shapes();ok(user.read(new float[][]{seen},new char[]{'v'})[0]==a.kind);

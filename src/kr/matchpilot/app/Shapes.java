@@ -7,7 +7,8 @@ final class Shapes {
  static final double MATCH=24,SAME=12;
  private static final String HEADER="1";
  // Ready-made examples measured on received frames: rocket across, rocket down, propeller, TNT, light ball, lotus pot,
- // wooden log, the four common colours and the diving helmet.
+ // wooden log, the four common colours and the diving helmet,
+ // then the six cells of the closed 3x2 shop.
  // The middle of some was hidden by the app's own marker, so "--" leaves those points out.
  private static final String READY=
   "1;R7585b7d3b254dca1158f8fb6ae7f51e6b41e6e7ab74b56a3e4c846c7920cd42e30c34e1ee8cd13545ca37883cce5c92ebf7b09d42b34c8452de8d305717ac58b91cfe6ca28bf6c07e6555ac0462be8d9058088d3525ca1de981ec1670a9f0a0db4321bde9b03444c9428356cd48228c95f0a950708b13613e8810828307053628aa9612bb759067e89ae7d4f38cb620846517b"+
@@ -21,17 +22,25 @@ final class Shapes {
   ";b076ae90352d21279e91f7de60b7ae60b4ec80c69d50761f40b70e90876fe1382fc0478f9186aed0163f00b5de9016cfc------------------026bfa025ff21551bf12439b------------------0c367c1052d50c5cdf0569ec------------------0661d4025ceb0c5ceb016af90771eb04336c076cdf006bfb055cec0753de0065f80071fe0077fe0171ff0066f60255e7"+
   ";g94a8db8fa7d527c92d58e44d21d81f10c4136ca99c8ca8d022963110c71527b5321ed7250cc61303a10212bb1a1acd24------------------0abd1400960107b80e0a7c1d------------------08691517ce2004b41008c111------------------0ac81601b609078c1300a50b22c02a118b1d04c70d01c20700ac058ca1d0487d6b21c72709931504ad0e06ad11018b06"+
   ";y95a8d8fdc730ffc80fffc50bffb40ced9c239da6c3e7c265fdd911f2c309c0831bf09a0efeb518e89e21ea9f0cfabf1b------------------e58a08e38509feb510b39921------------------efa30bf99c07ffae0ffdd10a------------------ffaa01f79c03fea20dfec703ffdc11ccb626fdb404fca402ec8e02f79211fab600f9bd04f9c31df3b808f6ac01ec9201"+
-  ";Xd9641efc8536fed942f8f05bfee147f98435dc651dcc5b15ffb0138cab7f68b8e36ab1d0fbb908d25b0ef6a31cf9b91a------------------f4c50fbd510fcf7114b1731f------------------db8d11bd4f14a04721ac4a08------------------b24301b14b257a29099339179e3b17592718973d17983813943f14844931e69f19f6c616fcee1af6cb16d7900e733e29";
+  ";Xd9641efc8536fed942f8f05bfee147f98435dc651dcc5b15ffb0138cab7f68b8e36ab1d0fbb908d25b0ef6a31cf9b91a------------------f4c50fbd510fcf7114b1731f------------------db8d11bd4f14a04721ac4a08------------------b24301b14b257a29099339179e3b17592718973d17983813943f14844931e69f19f6c616fcee1af6cb16d7900e733e29"+
+  ";Xab1d51ab1c51ae1f54e3cdb8e7d1bce7d2bbe4d4bead194fad1950ae1a51cfbeafe7d2bde9d4bfe5d6bfa61f4ea01e4c------------------d7bea78469600d1753302c61------------------362e6140326b1a2e6b5444a5------------------5f49a8604ba809225e7261ba7666be413c7b7c6abe816bc5806cc40a235b362a8335297d352a7c392a843a2b873b2c87"+
+  ";Xc02862fcb7c4ead7c8ebd8c9ebd8c7954553b9285dc21c5cfcb4c8ecd9c8d4c7baecd9ca8b3949b91d5c9c1a53462c41------------------3f2440a11f5445376c362f59------------------41336348376c6d53ab6f56ab------------------6f56ab6b54aa8570c48570c6816ac2453d7d806bbf856dc7866fc9403395403295433494443596443496423296433394"+
+  ";Xe6cebce5d0bbe4cfbae3cdb8b02a5ab02959ae2a5ae9d1bfe6d2bae6d1bacebcada91c50ae1b52ac19518a7174dbc1aa------------------a52053a621523f326a2a2956------------------3c32701b2a6f634da85e4aa5------------------5744a81f3c817e6ac37c69c37b6ac0403b797566bb6754ac25448b3f2e8e372c87372c86342a7f34287d3a2d81224a8b"+
+  ";X122866624ec55e49c0624dc36851c86b54cb6e57cd2e3d8c795fd97d5edd8164dd8667e28a6be48c6de31228693f2a99------------------432fa64b2fa5132965413688------------------4e409a5b47b4273b847e62d9------------------906fe59473e514307da68aeda891ec35346ca18dddb499f2b59bf24b7dcd223c8e1b39891838881b398c1a3888193787"+
+  ";X614ec1585db8745ed9755fda7c60dd5566b9715dd0486aaefabb1bf9da18f5db1efcd917e39e06535aa74e38a34d368c------------------4e368b523ba55f4ab93c337b------------------483b8b6249b8a37de9a181e5------------------a181e3a180e9c0a1f4bea1f4b79dec3b376ba792dfbea2f5bea0f518398c18398f15399015398f173a9016398e16388b"+
+  ";X6d55cc6d53cc6950c8634bc45f49c16954cc254f988c6ee3896ae18667e17e64dc7d5fdf795edc2954a04f30a3442ea2------------------3d29982a569e5e46b63f3685------------------4f42a22f54979271e38d6fdf------------------7f63db2c559eb99bf3b399f2ad96ec35346c9a89dd9e85e62f58aa1b378d1b39891c39891c398a1d398b2c45942458ac";
  // Accepted distance for each example above. Logs are close to the brown room wall, and TNT is close
  // to logs, so those need tighter limits than the detailed light ball.
- private static final double[] READY_LIMIT={50,50,50,42,55,40,24,45,60,60,50,40};
- static final Shapes ready=new Shapes();
+ private static final double[] READY_LIMIT={50,50,50,42,55,40,24,45,60,60,50,40,40,40,40,40,40,40};
+ static final Shapes ready=new Shapes(99);
  static{ready.load(READY);}
  static final class Shape {
   final char kind;final float[] data;
   Shape(char kind,float[] data){this.kind=kind;this.data=data;}
  }
- final ArrayList<Shape> list=new ArrayList<>();
+ final ArrayList<Shape> list=new ArrayList<>();final int max;
+ Shapes(){this(LIMIT);}
+ Shapes(int max){this.max=max;}
  int size(){return list.size();}
  void clear(){list.clear();}
  private Shape nearest(float[] f,double low){
@@ -62,11 +71,11 @@ final class Shapes {
   double mean=sum/n;
   return purple>=n*.86&&violet>=n*.1&&pink>=n*.06&&square/n-mean*mean>=400;
  }
- // The latest label wins for the same picture. Other examples of a kind stay, up to LIMIT.
+ // The latest label wins for the same picture. Other examples of a kind stay, up to max.
  void add(char kind,float[] f){
   list.removeIf(s->Logic.dist(f,s.data)<SAME);
   int n=0;for(Shape s:list)if(s.kind==kind)n++;
-  if(n>=LIMIT)for(Iterator<Shape> it=list.iterator();it.hasNext();)if(it.next().kind==kind){it.remove();break;}
+  if(n>=max)for(Iterator<Shape> it=list.iterator();it.hasNext();)if(it.next().kind==kind){it.remove();break;}
   list.add(new Shape(kind,f.clone()));
  }
  // Remove every example that currently claims this cell.
