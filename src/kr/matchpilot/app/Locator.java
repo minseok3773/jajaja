@@ -67,17 +67,45 @@ final class Locator {
     }
    return new int[]{a,b};
   }
+  static boolean whole(float n){return Math.abs(n-Math.round(n))<.14f;}
+  // Same cells on the screen; only the number of visible lines may differ.
+  boolean aligned(Grid g){
+   return g!=null&&whole((left-g.left)/dx)&&whole((top-g.top)/dy)&&whole((right()-g.right())/dx)&&whole((bottom()-g.bottom())/dy)
+    &&Math.abs(dx-g.dx)<dx*.03f&&Math.abs(dy-g.dy)<dy*.03f;
+  }
+  boolean contains(Grid g){
+   return aligned(g)&&g.left>left-dx*.2f&&g.top>top-dy*.2f&&g.right()<right()+dx*.2f&&g.bottom()<bottom()+dy*.2f;
+  }
+  // This grid's letters written into the cells of another aligned grid.
+  char[] placed(Grid g){
+   char[] out=new char[g.base.length];Arrays.fill(out,'?');
+   int x=Math.round((left-g.left)/dx),y=Math.round((top-g.top)/dy);
+   for(int i=0;i<base.length;i++){
+    int c=i%cols+x,r=i/cols+y;if(c>=0&&r>=0&&c<g.cols&&r<g.rows)out[r*g.cols+c]=base[i];
+   }
+   return out;
+  }
   boolean same(Grid g){
    return g!=null&&g.cols==cols&&g.rows==rows&&Math.abs(left-g.left)<dx*.14&&Math.abs(top-g.top)<dy*.14
     &&Math.abs(right()-g.right())<dx*.14&&Math.abs(bottom()-g.bottom())<dy*.14;
   }
  }
  static final class Tracker {
-  Grid lock,candidate;int ticks;
-  void reset(){candidate=lock=null;ticks=0;}
+  Grid lock,candidate;int ticks,miss,grow;boolean hold;
+  void reset(){candidate=lock=null;ticks=miss=grow=0;hold=false;}
+  // hold: one or two frames could not be read. Keep the grid but do not treat the frame as fresh.
   boolean see(Grid g){
-   if(g==null){reset();return false;}
-   if(g.same(lock))return true;
+   hold=false;
+   if(g==null){
+    if(lock!=null&&++miss<3){hold=true;return false;}
+    reset();return false;
+   }
+   miss=0;
+   if(g.same(lock)){grow=0;return true;}
+   if(lock!=null&&lock.contains(g))return true;
+   if(lock!=null&&g.contains(lock)&&++grow<3)return true;
+   if(grow>=3){grow=0;lock=null;candidate=g;ticks=2;return false;}
+   grow=0;
    lock=null;
    if(!g.same(candidate)){candidate=g;ticks=1;return false;}
    if(++ticks>=3){lock=g;candidate=null;ticks=0;return true;}
@@ -159,7 +187,7 @@ final class Locator {
     {
      float cx=x+((row?k:line)-64)*u,cy=y+((row?line:k)-64)*v;
      if(tile(p,cx,cy,u,v,floor))n++;
-     if(cx>u*.35f&&cy>v*.35f&&cx<w-u*.35f&&cy<h-v*.35f&&Shapes.known(cell(p,cx,cy,u,v))!=0)seen=true;
+     if(cx>u*.35f&&cy>v*.35f&&cx<w-u*.35f&&cy<h-v*.35f&&"?\0".indexOf(Shapes.known(cell(p,cx,cy,u,v),30))<0)seen=true;
     }
     if(n<2&&!seen)continue;
     if(side==0)t--;else if(side==1)b++;else if(side==2)l--;else r++;

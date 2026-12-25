@@ -32,7 +32,18 @@ class GridCheck{
     check(px==Math.round(g.x(i)*396)&&py==Math.round(g.y(i)*792));
    }
   }
-  check(!t.see(null)&&t.lock==null);
+  Locator.Grid kept=t.lock;
+  for(int i=0;i<2;i++)check(!t.see(null)&&t.hold&&t.lock==kept);
+  check(!t.see(null)&&!t.hold&&t.lock==null);
+  // Fewer visible lines on the same cells keep the grid. More lines need three frames.
+  Locator.Grid wide=make(9,9,18,115,40,44),low=make(9,7,18,115,40,44),other=make(9,9,30,130,40,44);
+  check(wide.contains(low)&&!low.contains(wide)&&!wide.aligned(other));
+  t.reset();for(int i=0;i<3;i++)t.see(wide);check(t.lock==wide);
+  for(int i=0;i<9;i++)check(t.see(low)&&t.lock==wide);
+  char[] laid=low.placed(wide);check(laid.length==81&&laid[0]==low.base[0]&&laid[62]==low.base[62]&&laid[63]=='?');
+  check(!t.see(other)&&t.lock==null);
+  t.reset();for(int i=0;i<3;i++)t.see(low);
+  check(t.see(wide)&&t.see(wide)&&t.lock==low&&!t.see(wide)&&t.see(wide)&&t.lock==wide);
   for(int w=4;w<=14;w++)for(int h=4;h<=14;h++)make(w,h,8,75,Math.min(380/w,625/h),Math.min(420/w,700/h));
   // A narrow line of striped power pieces belongs to the board when its cells show the tile colour.
   for(int side=0;side<2;side++){

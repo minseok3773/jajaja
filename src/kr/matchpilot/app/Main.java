@@ -68,6 +68,7 @@ public class Main extends Activity {
  void read(){
   prefs=getSharedPreferences("pilot",0);
   x1=prefs.getInt("x1",32);y1=prefs.getInt("y1",195);x2=prefs.getInt("x2",346);y2=prefs.getInt("y2",510);spent=prefs.getInt("spent",0);
+  ax=prefs.getFloat("ax",0);ay=prefs.getFloat("ay",0);bx=prefs.getFloat("bx",0);by=prefs.getFloat("by",0);
   if(prefs.getInt("ruleSet",1)<2){
    SharedPreferences.Editor e=prefs.edit();
    for(int i=0;i<order.length;i++)e.remove("ord"+i).remove("on"+i);
@@ -172,7 +173,7 @@ public class Main extends Activity {
   "1   연결","아이폰에서 AssistiveTouch를 켠 다음 설정 첫 화면의 Bluetooth 메뉴로 돌아오세요. 갤럭시에서 연결 › 갤럭시에서 아이폰 찾기를 눌러 내 아이폰을 선택합니다. 번호가 일치하면 양쪽에서 승인하세요.",
   "2   Wi-Fi 화면 공유","개인 Wi-Fi에 두 기기를 연결하고 이 앱의 Wi-Fi › 수신 시작을 누르세요. 아이폰의 ScreenStream 앱에서 Custom RTMP를 선택하고 Wi-Fi를 다시 눌러 주소와 키 보기를 선택한 뒤 입력하세요. 다른 방송 대상은 끄세요. 마이크는 끄고 세로 H.264로 화면 방송을 시작하세요. 방송 중 기기 전체 화면이 전달됩니다.",
   "3   전체 화면 자동 인식","아이폰에서 게임을 열면 전체 화면에서 블록 간격과 위치를 찾습니다. 민트색 격자와 블록 중심을 확인하세요. ?는 제외합니다. 판이 가려지거나 일부만 잡히면 격자 › 수동 설정을 이용하세요.",
-  "4   블록과 포인터","특수 블록 또는 잘못 인식한 칸을 눌러 모양을 등록하세요. L 라이트볼 · T TNT · P 프로펠러 · R 로켓 · X 목표. 종류마다 최근 예시 4개까지 저장하며 앱을 다시 열어도 유지합니다. 로켓처럼 방향이나 색이 다른 모양은 각각 등록하세요. 로켓·TNT·프로펠러·라이트볼은 기본 모양이 들어 있어 자동으로 구분합니다. 연꽃 통, 통나무, 잠수 헬멧, 보라색 구슬 더미, 줄무늬 지붕 가게는 목표 장애물 X로 표시합니다. 기본 모양으로 확인된 칸은 잘못 등록되지 않도록 바꿀 수 없습니다. 다르게 표시되면 칸을 눌러 직접 등록하세요. 같은 색 블록과 모양이 크게 다른 칸은 ?로 제외합니다.",
+  "4   블록과 포인터","특수 블록 또는 잘못 인식한 칸을 눌러 모양을 등록하세요. L 라이트볼 · T TNT · P 프로펠러 · R 로켓 · X 목표. 종류마다 최근 예시 4개까지 저장하며 앱을 다시 열어도 유지합니다. 로켓처럼 방향이나 색이 다른 모양은 각각 등록하세요. 로켓·TNT·프로펠러·라이트볼은 기본 모양이 들어 있어 자동으로 구분합니다. 연꽃 통, 통나무와 말 조각, 잠수 헬멧, 보라색 구슬 더미, 줄무늬 지붕 가게는 목표 장애물 X로 표시합니다. 기본 모양으로 확인된 칸은 잘못 등록되지 않도록 바꿀 수 없습니다. 다르게 표시되면 칸을 눌러 직접 등록하세요. 같은 색 블록과 모양이 크게 다른 칸은 ?로 제외합니다.",
   "포인터에서 표시한 두 칸의 중심을 직접 확인합니다. 한 수를 먼저 시험한 뒤 자동 플레이를 누르세요. 같은 연결에서 판이 바뀌면 격자와 포인터 위치를 확인하고 다시 시작하세요.",
   "5   플레이 기록","한 수나 자동 플레이로 움직인 판의 글자와 선택한 수를 기억합니다. 화면 사진, 주소와 키, 기기 이름은 넣지 않습니다. 아래 버튼을 눌러 직접 공유할 때만 밖으로 나가며 앱을 종료하면 지워집니다.",
   "6   멈추기","중지 또는 공기계 음량 버튼으로 멈춥니다. 화면 방송은 아이폰에서 따로 종료하세요. 광고나 골드 사용은 아이폰에서 직접 진행하세요. 공기계는 광고를 재생하거나 골드를 결제하지 않습니다. 화면 오인식에 대비해 지켜보며 사용하세요."})
@@ -368,14 +369,20 @@ public class Main extends Activity {
  }
  void calibrate(){
   halt("두 끝점이 각 칸의 중심에 와야 합니다.");
-  if(!mouse.ready()){say("먼저 연결에서 아이폰과 페어링하세요.");return;}
+  if(!mouse.ready()){need("블루투스 마우스가 연결되지 않았습니다","포인터를 맞추려면 먼저 아이폰과 연결해야 합니다.","연결하기",this::connect);return;}
   final Locator.Grid ref=eye.tracker.lock;
   if(eye.auto&&(ref==null||eye.board==null||SystemClock.elapsedRealtime()-lastFrame>650)){
    say("판이 잡히고 민트색 격자가 나타나면 포인터를 누르세요.");return;
   }
   final int[] points=eye.auto?ref.anchors():new int[]{0,eye.cols*eye.rows-1};
   if(eye.auto){
-   resetCheck();ax=ref.x(points[0]);ay=ref.y(points[0]);bx=ref.x(points[1]);by=ref.y(points[1]);
+   resetCheck();
+   float px=ref.x(points[0]),py=ref.y(points[0]),qx=ref.x(points[1]),qy=ref.y(points[1]);
+   if(bx-ax>.05f&&by-ay>.05f){ // carry the last calibration over to this board's two cells
+    int u1=Locator.map(px,ax,bx,x1,x2),u2=Locator.map(qx,ax,bx,x1,x2),v1=Locator.map(py,ay,by,y1,y2),v2=Locator.map(qy,ay,by,y1,y2);
+    x1=limit(u1);x2=limit(u2);y1=limit(v1);y2=limit(v2);
+   }
+   ax=px;ay=py;bx=qx;by=qy;
   }
   LinearLayout l=col();
   if(eye.auto)l.addView(label("민트색 격자의 왼쪽 위가 1행 1열입니다. 빈칸도 포함해 세세요. 두 위치를 기준으로 새 판의 좌표를 계산합니다.",15,MUTED));
@@ -403,22 +410,28 @@ public class Main extends Activity {
    }),1);
    confirm.setOnClickListener(v->{if(mouse.active||!mouse.ready())return;if(eye.auto&&(!ref.same(eye.tracker.lock)||SystemClock.elapsedRealtime()-lastFrame>650)){resetCheck();toast("화면이 바뀌었습니다. 닫고 다시 시험하세요.");return;}
     if(first)firstOK=true;else lastOK=true;confirm.setText("확인 완료");info();
-    prefs.edit().putInt("x1",x1).putInt("x2",x2).putInt("y1",y1).putInt("y2",y2).apply();
+    prefs.edit().putInt("x1",x1).putInt("x2",x2).putInt("y1",y1).putInt("y2",y2).putFloat("ax",ax).putFloat("ay",ay).putFloat("bx",bx).putFloat("by",by).apply();
    });share(r,confirm,1);l.addView(r);
   }
   dialog("포인터 보정",l).setOnDismissListener(d->{mouse.cancel();if(firstOK&&lastOK)say("위치를 확인했습니다. 먼저 한 수를 시험하세요.");});
  }
+ static int limit(int n){return Math.max(0,Math.min(1600,n));}
  int cx(int n){if(eye.auto)return Locator.map(eye.tracker.lock.x(n),ax,bx,x1,x2);return x1+Math.round((x2-x1)*(n%eye.cols)/(float)(eye.cols-1));}
  int cy(int n){if(eye.auto)return Locator.map(eye.tracker.lock.y(n),ay,by,y1,y2);return y1+Math.round((y2-y1)*(n/eye.cols)/(float)(eye.rows-1));}
+ // The message line changes with every video event, so a missing step needs its own window.
+ void need(String title,String text,String button,Runnable go){
+  say(title);
+  new AlertDialog.Builder(this).setTitle(title).setMessage(text).setPositiveButton(button,(d,i)->go.run()).setNegativeButton("닫기",null).show();
+ }
  void start(boolean one){
   if(original)return;
   if(run||mouse.active){halt("직접 중지했습니다.");return;}
-  if(!mouse.ready()){say("연결에서 아이폰과 먼저 연결하세요.");return;}
-  if(eye.auto&&eye.tracker.lock==null){say("화면 수신과 격자를 확인하세요. 판을 찾은 뒤 시작할 수 있습니다.");return;}
-  if(!firstOK||!lastOK||x2-x1<eye.cols*5||y2-y1<eye.rows*5){say("포인터에서 두 위치를 시험하고 확인하세요.");return;}
-  if(eye.rx==null||eye.rx.stopped||SystemClock.elapsedRealtime()-lastFrame>650){say("Wi-Fi에서 아이폰 화면을 먼저 연결하세요.");return;}
-  if(eye.board==null||!Logic.stable(eye.board,eye.cols)){say("판 인식 불안정 · 격자와 색상, 잘못 인식된 칸을 확인하세요.");return;}
-  if(Logic.choose(eye.board,eye.cols,order,on)==null){say("현재 규칙에 해당하는 수가 없습니다.");return;}
+  if(!mouse.ready()){need("블루투스 마우스가 연결되지 않았습니다","화면은 보이지만 아이폰을 움직일 수 없는 상태입니다. 앱을 새로 설치하거나 다시 열면 연결이 끊깁니다. 위쪽 표시가 연결됨으로 바뀌어야 합니다.","연결하기",this::connect);return;}
+  if(eye.auto&&eye.tracker.lock==null){need("퍼즐판을 찾는 중입니다","아이폰 화면이 들어오는지 확인하고, 블록이 멈춰 민트색 격자가 나타나면 다시 누르세요.","확인",()->{});return;}
+  if(!firstOK||!lastOK||x2-x1<eye.cols*5||y2-y1<eye.rows*5){need("포인터 위치를 확인해야 합니다","격자는 맞습니다. 포인터에서 두 곳 모두 위치 시험을 하고, 아이폰의 동그란 포인터가 칸 가운데에 오면 중심 일치 확인을 누르세요. 앱을 열 때마다 한 번씩 필요합니다.","포인터 열기",this::calibrate);return;}
+  if(eye.rx==null||eye.rx.stopped||SystemClock.elapsedRealtime()-lastFrame>650){need("아이폰 화면이 들어오지 않습니다","Wi-Fi에서 수신을 시작하고 아이폰에서 방송을 켜세요.","Wi-Fi 열기",this::wifi);return;}
+  if(eye.board==null||!Logic.stable(eye.board,eye.cols)){need("블록을 다시 확인해야 합니다","블록이 움직이는 중이거나 이미 세 개가 이어진 것으로 보입니다. 잘못 표시된 칸이 있으면 이 화면을 캡처해 두세요.","확인",()->{});return;}
+  if(Logic.choose(eye.board,eye.cols,order,on)==null){need("둘 수 있는 수가 없습니다","켜 둔 규칙에 맞는 수를 찾지 못했습니다. 규칙에서 꺼진 항목을 확인하세요.","규칙 열기",this::rules);return;}
   if(!one&&!guard){
    new AlertDialog.Builder(this).setTitle("아이폰 실제 조작").setMessage("버튼이나 결제 화면이 뜨면 즉시 중지하세요. 잘못 인식하면 엉뚱한 위치가 눌릴 수 있습니다. 운영사 제재 위험이 있습니다. 지금 한 판에서 최대 50수까지 시도합니다.").setPositiveButton("시작",(d,i)->{play.postDelayed(()->{if(live&&hasWindowFocus()){guard=true;start(false);guard=false;}},280);}).setNegativeButton("취소",null).show();return;
   }

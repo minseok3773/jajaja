@@ -58,6 +58,7 @@ final class Eye extends View implements TextureView.SurfaceTextureListener {
    if(auto){
     detected=locator.locate(pixels);
     if(!tracker.see(detected)){
+     if(tracker.hold)return;
      boolean lost=board!=null;
      board=null;samples=null;tip=null;a.last=null;
      if(lost||previous==null&&a.lastFrame==0){
@@ -69,9 +70,9 @@ final class Eye extends View implements TextureView.SurfaceTextureListener {
     Locator.Grid g=tracker.lock;
     if(board==null){
      boolean changed=previous!=null&&!previous.same(g);
-     boolean fresh=previous==null;
+     boolean fresh=previous==null;Locator.Grid was=previous;
      previous=g;cols=g.cols;rows=g.rows;box.set(g.left,g.top,g.right(),g.bottom());drag=-1;
-     if(changed&&a.run)a.halt("판이 바뀌어 멈췄습니다. 새 격자를 확인한 뒤 시작하세요.");
+     if(changed&&a.run&&!g.contains(was))a.halt("판이 바뀌어 멈췄습니다. 새 격자를 확인한 뒤 시작하세요.");
      else if(changed||fresh)a.say(a.firstOK&&a.lastOK?"새 격자를 확인하고 한 수를 시험하세요.":"격자가 블록에 맞으면 포인터에서 두 위치를 확인하세요.");
      else if(a.run)a.say("퍼즐판이 멈출 때까지 기다립니다.");
      else a.say("격자를 확인하세요. 특수 블록은 눌러서 등록합니다.");
@@ -80,7 +81,7 @@ final class Eye extends View implements TextureView.SurfaceTextureListener {
    }else if(board==null)a.say("격자에서 칸 수를 정하고 민트색 모서리를 퍼즐판에 맞추세요.");
    samples=new float[cols*rows][];
    for(int i=0;i<samples.length;i++)samples[i]=read(i);
-   board=shapes.read(samples,detected==null?null:detected.base);
+   board=shapes.read(samples,detected==null?null:detected.placed(tracker.lock));
    a.scan(board,t);invalidate();
   }catch(RuntimeException ex){notice("화면 분석 중단 · 수신을 다시 시작하세요.",true);}
  }

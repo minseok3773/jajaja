@@ -8,7 +8,8 @@ final class Shapes {
  private static final String HEADER="1";
  // Ready-made examples measured on received frames: rocket across, rocket down, propeller, TNT, light ball, lotus pot,
  // wooden log, the four common colours and the diving helmet,
- // then the six cells of the closed 3x2 shop.
+ // then the six cells of the closed 3x2 shop,
+ // the carved horse, the half-carved log, and the brown room wall (only to keep it apart from logs).
  // The middle of some was hidden by the app's own marker, so "--" leaves those points out.
  private static final String READY=
   "1;R7585b7d3b254dca1158f8fb6ae7f51e6b41e6e7ab74b56a3e4c846c7920cd42e30c34e1ee8cd13545ca37883cce5c92ebf7b09d42b34c8452de8d305717ac58b91cfe6ca28bf6c07e6555ac0462be8d9058088d3525ca1de981ec1670a9f0a0db4321bde9b03444c9428356cd48228c95f0a950708b13613e8810828307053628aa9612bb759067e89ae7d4f38cb620846517b"+
@@ -28,10 +29,13 @@ final class Shapes {
   ";Xe6cebce5d0bbe4cfbae3cdb8b02a5ab02959ae2a5ae9d1bfe6d2bae6d1bacebcada91c50ae1b52ac19518a7174dbc1aa------------------a52053a621523f326a2a2956------------------3c32701b2a6f634da85e4aa5------------------5744a81f3c817e6ac37c69c37b6ac0403b797566bb6754ac25448b3f2e8e372c87372c86342a7f34287d3a2d81224a8b"+
   ";X122866624ec55e49c0624dc36851c86b54cb6e57cd2e3d8c795fd97d5edd8164dd8667e28a6be48c6de31228693f2a99------------------432fa64b2fa5132965413688------------------4e409a5b47b4273b847e62d9------------------906fe59473e514307da68aeda891ec35346ca18dddb499f2b59bf24b7dcd223c8e1b39891838881b398c1a3888193787"+
   ";X614ec1585db8745ed9755fda7c60dd5566b9715dd0486aaefabb1bf9da18f5db1efcd917e39e06535aa74e38a34d368c------------------4e368b523ba55f4ab93c337b------------------483b8b6249b8a37de9a181e5------------------a181e3a180e9c0a1f4bea1f4b79dec3b376ba792dfbea2f5bea0f518398c18398f15399015398f173a9016398e16388b"+
-  ";X6d55cc6d53cc6950c8634bc45f49c16954cc254f988c6ee3896ae18667e17e64dc7d5fdf795edc2954a04f30a3442ea2------------------3d29982a569e5e46b63f3685------------------4f42a22f54979271e38d6fdf------------------7f63db2c559eb99bf3b399f2ad96ec35346c9a89dd9e85e62f58aa1b378d1b39891c39891c398a1d398b2c45942458ac";
- // Accepted distance for each example above. Logs are close to the brown room wall, and TNT is close
- // to logs, so those need tighter limits than the detailed light ball.
- private static final double[] READY_LIMIT={50,50,50,42,55,40,24,45,60,60,50,40,40,40,40,40,40,40};
+  ";X6d55cc6d53cc6950c8634bc45f49c16954cc254f988c6ee3896ae18667e17e64dc7d5fdf795edc2954a04f30a3442ea2------------------3d29982a569e5e46b63f3685------------------4f42a22f54979271e38d6fdf------------------7f63db2c559eb99bf3b399f2ad96ec35346c9a89dd9e85e62f58aa1b378d1b39891c39891c398a1d398b2c45942458ac"+
+  ";X9d4323f7c18dffe5adf2d6a5fee4acfcdca5a6673ba8491ff7d19afbdca9525048ded7abdbbd8dd1a677963b14f5d19e------------------e49b48b16422a6532dddc69d------------------c8b796dfc18da84b25ffe8b4------------------c7a075b59068aa4a21f8c48ffcd99ff8e7b4fff0b7fde1a9904d21a5471fad4d23b5592ba45324ac6b3a90370e8d3918"+
+  ";Xb55430f5cd9ffde2b3fae1b0f9ddacefcfa099421e96411ef5cba0ffe6b5beac8efee9b7eccc9c9c451fa14824eebf90------------------e5c2919a431ca84d26bc9b80------------------cbb28c9b4321a44620a3431a------------------b07a4fa24826a0461faa4a1fb451288b4b2fae57289a3e15933c1b9d411cab4a20b75325b65124b85423903710923b1c"+
+  ";?83463384473483463381442f7d42307b422f7b422f8347318349357b46363222257141327d42307b422f8347317d4936------------------693d327b422f844732563631------------------3926277c422e844732824937------------------7643327c422e844932844a368247345836307f453381442f80432e844833844a3484473482453282453280452f80432e";
+ // Accepted distance for each example above. The nearest one wins. Live frames are sampled more coarsely
+ // than screenshots, so grainy pieces such as logs need room.
+ private static final double[] READY_LIMIT={55,55,55,48,55,40,38,45,60,60,50,40,40,40,40,40,40,40,50,42,34};
  static final Shapes ready=new Shapes(99);
  static{ready.load(READY);}
  static final class Shape {
@@ -51,23 +55,27 @@ final class Shapes {
  // Zero means that no registered example is close enough.
  char find(float[] f){Shape s=nearest(f,MATCH);return s==null?0:s.kind;}
  // Measured examples go first: a label saved on the wrong cell must not turn a red block into a light ball.
- static char known(float[] f){
-  Shape s=ready.nearest(f,99);
+ static char known(float[] f){return known(f,99);}
+ static char known(float[] f,double cap){
+  Shape s=ready.nearest(f,cap);
   if(s!=null&&Logic.dist(f,s.data)<READY_LIMIT[ready.list.indexOf(s)])return s.kind;
   return pebbles(f)?'X':0;
  }
  // The purple pebble pile has no repeating picture. It is purple all over, with blue-violet and pink
  // pebbles side by side and dark gaps. A plain purple block has a single hue.
+ // Pebbles that partly uncovered the green stone still count.
  static boolean pebbles(float[] f){
-  int n=0,purple=0,violet=0,pink=0;double sum=0,square=0;
+  int n=0,stone=0,purple=0,violet=0,pink=0;double sum=0,square=0;
   for(int i=0;i<f.length;i+=3){
    double r=f[i],g=f[i+1],b=f[i+2],hi=Math.max(r,Math.max(g,b)),lo=Math.min(r,Math.min(g,b)),q=hi-lo,light=(r+g+b)/3;
    n++;sum+=light;square+=light*light;
+   if(g==hi&&q>=hi*.25&&hi>64&&hi<191&&b>=r&&(b-r)/q>=.25&&(b-r)/q<=1.08)stone++;
    if(hi<90||q<hi*.25||g>lo)continue;
    double hue=(b>=r?4+(r-g)/q:6-(b-g)/q)*60;
    if(hue<235||hue>335)continue;
    purple++;if(hue<268)violet++;else if(hue>=280)pink++;
   }
+  if(purple>=n*.28&&stone>=n*.1&&purple+stone>=n*.72)return true;
   double mean=sum/n;
   return purple>=n*.86&&violet>=n*.1&&pink>=n*.06&&square/n-mean*mean>=400;
  }

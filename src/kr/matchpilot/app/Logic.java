@@ -47,7 +47,7 @@ final class Logic {
    int known=0,col=0;
    for(int i=0;i<b.length;i++){
     if(basic(b[i])){known++;col|=1<<codes.indexOf(b[i]);if(!pattern(b,w,i).isEmpty())return false;}
-    if(power(b[i]))known++;
+    if(power(b[i])||b[i]=='X')known++;
    }
    return known>=b.length*.38&&known>=8&&Integer.bitCount(col)>=3;
  }
