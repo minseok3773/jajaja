@@ -196,15 +196,16 @@ final class Locator {
   }
   return new int[]{l,r,t,b};
  }
- // Some pieces sit high or low in their cell. Each colour keeps its own offset and all share one pitch,
+ // Some pieces sit high or low in their cell. Each picture group keeps its own offset and all share one pitch,
  // so such pieces cannot stretch the grid. Returns the origin and the pitch.
- static float[] fit(ArrayList<Dot> on,float o,float p,boolean wide,boolean trim){
-  double[] mid=new double[7];
-  for(int c=1;c<=5;c++)mid[c]=offset(on,o,p,wide,c);
+ static float[] fit(ArrayList<Dot> on,int[] group,float o,float p,boolean wide,boolean trim){
+  double[] mid=new double[11];
+  for(int c=1;c<=10;c++)mid[c]=offset(on,group,o,p,wide,c);
   double top=0,low=0;
-  for(int c=1;c<=5;c++){
+  for(int c=1;c<=10;c++){
    double n=0,si=0,sz=0,ii=0,iz=0;
-   for(Dot d:on)if(d.hue==c){
+   for(int k=0;k<group.length;k++)if(group[k]==c){
+    Dot d=on.get(k);
     float z=wide?d.x:d.y;int i=index(z,o,p);
     if(trim&&Math.abs(z-i*p-mid[c])>p*.06)continue;
     n++;si+=i;sz+=z;ii+=i*i;iz+=i*(double)z;
@@ -213,16 +214,17 @@ final class Locator {
   }
   if(low<1)return null;
   float pitch=(float)(top/low);
-  return new float[]{(float)offset(on,o,p,pitch,wide),pitch};
+  return new float[]{(float)offset(on,group,o,p,pitch,wide),pitch};
  }
- private static double offset(ArrayList<Dot> on,float o,float p,boolean wide,int hue){
+ private static double offset(ArrayList<Dot> on,int[] group,float o,float p,boolean wide,int c){
   double[] a=new double[on.size()];int n=0;
-  for(Dot d:on)if(d.hue==hue){float z=wide?d.x:d.y;a[n++]=z-index(z,o,p)*p;}
+  for(int k=0;k<group.length;k++)if(group[k]==c){Dot d=on.get(k);float z=wide?d.x:d.y;a[n++]=z-index(z,o,p)*p;}
   if(n==0)return 0;Arrays.sort(a,0,n);return a[n/2];
  }
- private static double offset(ArrayList<Dot> on,float o,float p,float pitch,boolean wide){
+ private static double offset(ArrayList<Dot> on,int[] group,float o,float p,float pitch,boolean wide){
   double[] a=new double[on.size()];int n=0;
-  for(Dot d:on){float z=wide?d.x:d.y;a[n++]=z-index(z,o,p)*pitch;}
+  int real=0;for(int g:group)if(g>5)real++;
+  for(int k=0;k<group.length;k++){if(real>=5&&group[k]<=5)continue;Dot d=on.get(k);float z=wide?d.x:d.y;a[n++]=z-index(z,o,p)*pitch;}
   Arrays.sort(a,0,n);return a[n/2];
  }
  Grid locate(int[] pixels){
@@ -242,7 +244,12 @@ final class Locator {
   for(int step=0;step<3;step++){
    ArrayList<Dot> on=new ArrayList<>();for(Dot d:good)if(aligns(d,x,y,u,v))on.add(d);
    if(on.size()<9)return null;
-   float[] a=fit(on,x,u,true,step>0),b=fit(on,y,v,false,step>0);
+   int[] group=new int[on.size()];
+   for(int i=0;i<group.length;i++){
+    Dot d=on.get(i);boolean real=Shapes.block(cell(pixels,x+index(d.x,x,u)*u,y+index(d.y,y,v)*v,u,v)," rbgyv".charAt(d.hue));
+    group[i]=d.hue+(real?5:0);
+   }
+   float[] a=fit(on,group,x,u,true,step>0),b=fit(on,group,y,v,false,step>0);
    if(a==null||b==null)return null;
    x=a[0];u=a[1];y=b[0];v=b[1];
   }
@@ -271,14 +278,71 @@ final class Locator {
    g.base[j*cols+i]=" rbgyv".charAt(d.hue);colors|=1<<d.hue;
   }
   if(filled<9||Integer.bitCount(colors)<3)return null;
-  if(filled>=cols*rows*.30)return g;
-  // Few plain blocks, many obstacles: count the known ones, or trust a large and clean lattice.
-  if(filled>=14&&filled>=good.size()*.8f)return g;
-  for(int i=0;i<g.base.length;i++)if(g.base[i]=='?'){
-   char k=Shapes.known(cell(pixels,x+(l-64+i%cols)*u,y+(t-64+i/cols)*v,u,v));
-   if(k!=0&&!Logic.basic(k))filled++;
+  boolean clean=filled>=14&&filled>=good.size()*.8f; // a large and clean lattice needs no further proof
+  boolean[] open=new boolean[g.base.length];
+  for(int i=0;i<open.length;i++)if(g.base[i]=='?'){
+   float[] f=cell(pixels,x+(l-64+i%cols)*u,y+(t-64+i/cols)*v,u,v);char k=Shapes.known(f);
+   if(k!=0&&k!='?'&&!Logic.basic(k))filled++;
+   else open[i]=k!='X';
   }
-  return filled>=cols*rows*.30?g:null;
+  if(!clean&&filled<cols*rows*.30)return null;
+  // Whatever is unknown inside the golden frame is taken as an obstacle. An empty floor cell is not.
+  boolean[] out=outside(pixels,g,open);
+  for(int i=0;i<open.length;i++)if(open[i]&&!out[i]&&grain(cell(pixels,x+(l-64+i%cols)*u,y+(t-64+i/cols)*v,u,v))>=8)g.base[i]='X';
+  return g;
+ }
+ static double grain(float[] f){
+  double sum=0,square=0;int n=f.length/3;
+  for(int i=0;i<f.length;i+=3){double z=(f[i]+f[i+1]+f[i+2])/3;sum+=z;square+=z*z;}
+  return Math.sqrt(Math.max(0,square/n-sum/n*(sum/n)));
+ }
+ // The frame follows the outline of the board, so walk in from the rectangle's edge until it is met.
+ boolean[] outside(int[] p,Grid g,boolean[] open){
+  boolean[] out=new boolean[open.length];int[] list=new int[open.length];int n=0;
+  for(int i=0;i<open.length;i++){
+   if(!open[i])continue;
+   int c=i%g.cols,r=i/g.cols;
+   if(c==0&&!frame(p,g,c,r,0)||c==g.cols-1&&!frame(p,g,c,r,1)||r==0&&!frame(p,g,c,r,2)||r==g.rows-1&&!frame(p,g,c,r,3)){out[i]=true;list[n++]=i;}
+  }
+  for(int k=0;k<n;k++)for(int d=0;d<4;d++){
+   int c=list[k]%g.cols,r=list[k]/g.cols,a=c+(d==0?-1:d==1?1:0),b=r+(d==2?-1:d==3?1:0);
+   if(a<0||b<0||a>=g.cols||b>=g.rows)continue;
+   int i=b*g.cols+a;if(!open[i]||out[i]||frame(p,g,c,r,d))continue;
+   out[i]=true;list[n++]=i;
+  }
+  return out;
+ }
+ // Sides: left, right, top, bottom.
+ boolean frame(int[] p,Grid g,int c,int r,int side){
+  float u=g.dx*w,v=g.dy*h,x=g.left*w+(c+(side==1?1:0))*u,y=g.top*h+(r+(side==3?1:0))*v;int hit=0;
+  for(int k=0;k<9;k++){
+   float s=.14f+k*.09f;
+   for(int e=-6;e<=6;e++){
+    int q=side<2?pixel(p,x+e,y+s*v):pixel(p,x+s*u,y+e);
+    if(q>=0&&(q>>16)>185&&(q>>8&255)>120&&(q>>16)-(q&255)>95&&(q>>16)>=(q>>8&255)){hit++;break;}
+   }
+  }
+  return hit>=7;
+ }
+ // Light blue or blue floor seen at the four corners of a cell. The ordinary floor is 147,167,217 on
+ // every received board and the tinted one about 170,212,240, so green stands far above red there.
+ static boolean tile(int[] red,int[] green,int[] blue){
+  int r=middle(red),g=middle(green),b=middle(blue);
+  return b>=130&&b>=g&&g-r>=33;
+ }
+ private static int middle(int[] v){int[] a=v.clone();Arrays.sort(a);return (a[1]+a[2])/2;}
+ boolean[] tiles(int[] p,float left,float top,float width,float height,int cols,int rows){
+  boolean[] out=new boolean[cols*rows];
+  for(int i=0;i<out.length;i++){
+   int[] r=new int[4],g=new int[4],b=new int[4];
+   for(int k=0;k<4;k++){
+    float x=(left+(i%cols+.5f+(k%2==0?-.42f:.42f))*width/cols)*w,y=(top+(i/cols+.5f+(k<2?-.42f:.42f))*height/rows)*h;
+    int c=p[Math.max(0,Math.min(h-1,(int)y))*w+Math.max(0,Math.min(w-1,(int)x))];
+    r[k]=c>>16&255;g[k]=c>>8&255;b[k]=c&255;
+   }
+   out[i]=tile(r,g,b);
+  }
+  return out;
  }
  static int map(float relative,float lo,float hi,int low,int high){
   return Math.round(low+(high-low)*(relative-lo)/(hi-lo));

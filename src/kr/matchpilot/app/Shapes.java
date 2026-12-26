@@ -10,7 +10,8 @@ final class Shapes {
  // wooden log, the four common colours and the diving helmet,
  // then the six cells of the closed 3x2 shop,
  // the carved horse, the half-carved log, and the brown room wall (only to keep it apart from logs),
- // the green chest, the grey safe, the blue sack (not a blue block) and the four cells of the tube box.
+ // the green chest, the grey safe, the blue sack (not a blue block) and the four cells of the tube box,
+ // the emptied chest, its pink floor, the bear, the purple globe, the snow globe and the opened safe.
  // The middle of some was hidden by the app's own marker, so "--" leaves those points out.
  private static final String READY=
   "1;R7585b7d3b254dca1158f8fb6ae7f51e6b41e6e7ab74b56a3e4c846c7920cd42e30c34e1ee8cd13545ca37883cce5c92ebf7b09d42b34c8452de8d305717ac58b91cfe6ca28bf6c07e6555ac0462be8d9058088d3525ca1de981ec1670a9f0a0db4321bde9b03444c9428356cd48228c95f0a950708b13613e8810828307053628aa9612bb759067e89ae7d4f38cb620846517b"+
@@ -40,10 +41,16 @@ final class Shapes {
   +";X183270652e2867381e6c3b2449343770342a6937200c1f3ce28f0beab727df8d09763a13f3b422e3a20916214af43f3fee3c3aee262535282c2bc52536d22f17234bf53d3cf13c3aef252338282e2bc72536d32818234bf63d3cf53b39f2242338272f2dc72638d32817234bf73c3cf43b39f2242337272e2dc62231c9273b5373a63e48b93a42a72f364a55692d872ee9bd31"
   +";X693b236b38234d31276e302c67341c6b3b2624335ee7c62bdd8e03793508eaa121e6ac19df8806291c1b408ff11376f50a2750fcc72cfdd432f7b916212237408ff21675f60b2757fdc727fed532fab91920223a3d8ef01774f50d2959fdc926fed731f9b81821223a3b87e01774f50d2959fcc826fdd630f7b61621223af6b5331a5aa63b567fa29533b8a747947721455476"
   +";X314767465d7d4354724662843f5c7ed39634cb9e64151f43ba3132bc3130b01c1a2c1f261a6914d3962617234df13c3bf23938eb222037282f2aba262ca32419234df13b3bf23938ec232236282f2bc22334cb2b15214bed3837ec3934e9211e35252b2dbf2334cc28162445f08e60f48867f085469d592380c0368bcb3b2b4b897c561c9b761c6c49162b253591621da17016"
-  +";Xc09e7baa6c0e475d7d45628437506b425d7a2b3f5eda911a134486092042bf9724c2a62dbf8f141d1e34366cb21a71e60c2b5bfac429f7d230f5b5192020393c89e61671ed0d2b5ff8c126f5d02df0b01320203a3b88e91570e70a2758f6bf24f3ce2bedad101f1f3893b2a6929c85965213edb12bedc431e29e182e1e23a07c237c52162b232a885e19a072196f480e435287";
+  +";Xc09e7baa6c0e475d7d45628437506b425d7a2b3f5eda911a134486092042bf9724c2a62dbf8f141d1e34366cb21a71e60c2b5bfac429f7d230f5b5192020393c89e61671ed0d2b5ff8c126f5d02df0b01320203a3b88e91570e70a2758f6bf24f3ce2bedad101f1f3893b2a6929c85965213edb12bedc431e29e182e1e23a07c237c52162b232a885e19a072196f480e435287"
+  +";X33cda61db69017ae8812ab8413aa8513ab8514ac860eaa8205a37a0b8b6d02393a088e6e059f77019670049c750b876a------------------018f69018b6703956e065247------------------078765048664048f6a038c68------------------038663058463058a67008864048664058463028563078766068260038462028663058260058160048160068664057557"
+  +";X41a4919f4f6fc4648ab55274c462878e46614c958aad3a60da4c81e06a9c442845b74c7bcd436fb22e55c6406fdc568a------------------cf4574b73059bb345ca0436d------------------be4472ab254db8355cc43863------------------b92c56b02c509c2b4cb72c55c93969c43968be305eb2284fa1234439625ca0274aa625499b1b3fa6254b971e41716f73"
+  +";Xd3dcd88e643bde9005d55234df9103b8937be7dddcdcc5c3e1d4cedcd3cd393f42bfb7b2dbc9c7e1c6bf804a59d9d0cc------------------dccfc74713219b5772969296------------------d7c9c84e1c2ea8647d9f908a------------------a29088803d51ef5087d07594cfc1c1b09594d8c7c4b25d73ea52903a6258c5426af360949f5868992845cb3e7972676b"
+  +";Xe59fe7e781fee58cffcb6affec74ffe970fede62f6e974fdfeb1fe735187362758944ea2e379f9df68ffde6dfea25bc2------------------c155f8a548f7bc58fb64389d------------------9d48ee8e40e09447f4b060fa------------------7238c69647e5b457b57e42ca7342cf8854dd6038b86f39b2e6a8ea863012e17e17f2b11df6d421ebac16c55e0e681b12"
+  +";Xa9dbee86c9ed92cec960b9d063d0ef91d8fb419ac095d2e8b9babba4b0911333523c7ba699c0c692cffd89c4cb709183------------------99ceae6bbcd86bbefe35667c------------------6a819f578fa64e81cf5a9fe3------------------517798435b9b543e6b5a66b28e9be76f83ce6e7bc64d4c98a89cd09c3d1ceb8615f6b718fadb20edb50bce6c0c6f1b13"
+  +";X1b304a21344d203d5718465c1a3c561b2b453e53792c3e5825486c10495e093b4f0f9eb11cbcce1d29422b4d672c7990------------------038f9c1d2c4b5ab9ca054f65------------------02919f1f314f11768002bdd1------------------0b9eaa1e33520e586102aebd04a1b50394a1019fae01828e21334e2a456717394e0d324108303c08303b0e3b4f48618a";
  // Accepted distance for each example above. The nearest one wins. Live frames are sampled more coarsely
  // than screenshots, so grainy pieces such as logs need room.
- private static final double[] READY_LIMIT={55,55,60,48,55,40,38,45,60,60,50,40,40,40,40,40,40,40,50,42,34,50,48,58,50,50,50,50};
+ private static final double[] READY_LIMIT={55,55,60,48,55,40,38,50,50,50,50,40,40,40,40,40,40,40,50,42,34,50,48,58,50,50,50,50,34,34,34,34,34,28};
  static final Shapes ready=new Shapes(99);
  static{ready.load(READY);}
  static final class Shape {
@@ -130,8 +137,26 @@ final class Shapes {
    if(base!=null)board[i]=base[i];
    else{int c=Logic.color(samples[i]);board[i]=c<0?'?':Logic.codes.charAt(c);}
   }
+  if(base!=null)genuine(samples,board,fixed);
   exclude(samples,board,fixed);
   return board;
+ }
+ // The game's hint makes power pieces wobble and glow until they match nothing. Keep the last reading then.
+ static void keepPower(char[] board,char[] was,float[][] samples){
+  if(was==null||was.length!=board.length)return;
+  for(int i=0;i<board.length;i++)if(Logic.power(was[i])&&(board[i]=='X'||board[i]=='?')&&known(samples[i])==0)board[i]=was[i];
+ }
+ // True when the cell shows the block picture of that colour. Real blocks stay below 47 on received
+ // frames, and obstacles of the same colour start at 57.
+ static boolean block(float[] f,char color){
+  for(Shape s:ready.list)if(s.kind==color)return Logic.dist(f,s.data)<50;
+  return false;
+ }
+ // Once enough real blocks are on the board, a coloured cell with another picture is an obstacle.
+ static void genuine(float[][] samples,char[] board,boolean[] fixed){
+  int real=0;for(int i=0;i<board.length;i++)if(Logic.basic(board[i])&&block(samples[i],board[i]))real++;
+  if(real<8)return;
+  for(int i=0;i<board.length;i++)if(!fixed[i]&&Logic.basic(board[i])&&!block(samples[i],board[i])){board[i]='X';fixed[i]=true;}
  }
  // Ordinary blocks of one colour share one picture. A cell far from that picture is probably
  // a power piece or a covered block, so leave it out until the user registers it.

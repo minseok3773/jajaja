@@ -526,7 +526,7 @@ public class Main extends Activity {
   if(!(ux>=3&&uy>=3)){need("두 칸 사이 간격이 너무 좁습니다","가로 "+x1+"~"+x2+", 세로 "+y1+"~"+y2+"입니다. 두 칸의 숫자가 뒤바뀌지 않았는지 보고, 아이폰 추적 속도를 조금 낮춘 뒤 다시 맞추세요.","포인터 열기",this::calibrate);return;}
   if(eye.rx==null||eye.rx.stopped||SystemClock.elapsedRealtime()-lastFrame>650){need("아이폰 화면이 들어오지 않습니다","Wi-Fi에서 수신을 시작하고 아이폰에서 방송을 켜세요.","Wi-Fi 열기",this::wifi);return;}
   if(eye.board==null||!Logic.stable(eye.board,eye.cols)){need("블록을 다시 확인해야 합니다","블록이 움직이는 중이거나 이미 세 개가 이어진 것으로 보입니다. 잘못 표시된 칸이 있으면 이 화면을 캡처해 두세요.","확인",()->{});return;}
-  if(Logic.choose(eye.board,eye.cols,order,on)==null){need("둘 수 있는 수가 없습니다","켜 둔 규칙에 맞는 수를 찾지 못했습니다. 규칙에서 꺼진 항목을 확인하세요.","규칙 열기",this::rules);return;}
+  if(Logic.choose(eye.board,eye.cols,order,on,eye.tiles)==null){need("둘 수 있는 수가 없습니다","켜 둔 규칙에 맞는 수를 찾지 못했습니다. 규칙에서 꺼진 항목을 확인하세요.","규칙 열기",this::rules);return;}
   if(!one&&!guard){
    new AlertDialog.Builder(this).setTitle("아이폰 실제 조작").setMessage("버튼이나 결제 화면이 뜨면 즉시 중지하세요. 잘못 인식하면 엉뚱한 위치가 눌릴 수 있습니다. 운영사 제재 위험이 있습니다. 지금 한 판에서 최대 50수까지 시도합니다.").setPositiveButton("시작",(d,i)->{play.postDelayed(()->{if(live&&hasWindowFocus()){guard=true;start(false);guard=false;}},280);}).setNegativeButton("취소",null).show();return;
   }
@@ -547,7 +547,7 @@ public class Main extends Activity {
  void scan(char[] b,long t){
   lastFrame=t;
   if(afterAt>0&&!mouse.active&&t>afterAt&&Logic.stable(b,eye.cols)){log.after(b,eye.cols);afterAt=0;}
-  if(!run){if(!mouse.active)eye.tip=Logic.stable(b,eye.cols)?Logic.choose(b,eye.cols,order,on):null;return;}
+  if(!run){if(!mouse.active)eye.tip=Logic.stable(b,eye.cols)?Logic.choose(b,eye.cols,order,on,eye.tiles):null;return;}
   if(mouse.active||t<waitUntil)return;
   if(!mouse.ready()){halt("블루투스 연결이 끊겼습니다.");return;}
   if(t-started>13000){halt("인식 시간 초과 · 광고와 골드는 아이폰에서 직접 확인하세요.");return;}
@@ -565,7 +565,7 @@ public class Main extends Activity {
   char[] use=b.clone();
   banned.entrySet().removeIf(e->e.getKey()>=b.length||b[e.getKey()]!=e.getValue());
   for(int k:banned.keySet())use[k]='?';
-  Logic.Move m=Logic.choose(use,eye.cols,order,on);
+  Logic.Move m=Logic.choose(use,eye.cols,order,on,eye.tiles);
   if(m==null){halt("일치하는 규칙이 없어 멈췄습니다.");return;}
   if(last[m.a]!=b[m.a]||last[m.b]!=b[m.b]){last=b;stableAt=t;return;}
   int sx=cx(m.a),sy=cy(m.a),ex=cx(m.b),ey=cy(m.b);

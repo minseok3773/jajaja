@@ -19,7 +19,7 @@ final class Eye extends View implements TextureView.SurfaceTextureListener {
  int cols=9,rows=9,drag=-1;
  RectF box=new RectF(.05f,.29f,.95f,.705f);
  final Shapes shapes=new Shapes();
- char[] board;float[][] samples;Logic.Move tip,failed;
+ char[] board;float[][] samples;boolean[] tiles;Logic.Move tip,failed;
  Eye(Main a,TextureView view){super(a);this.a=a;this.view=view;view.setSurfaceTextureListener(this);}
  void fit(ScreenSize size){
   ScreenSize old=a.pane.size;
@@ -83,7 +83,10 @@ final class Eye extends View implements TextureView.SurfaceTextureListener {
    }else if(board==null)a.say("격자에서 칸 수를 정하고 민트색 모서리를 퍼즐판에 맞추세요.");
    samples=new float[cols*rows][];
    for(int i=0;i<samples.length;i++)samples[i]=read(i);
+   char[] was=board;
    board=shapes.read(samples,detected==null?null:detected.placed(tracker.lock));
+   Shapes.keepPower(board,was,samples);
+   tiles=locator.tiles(pixels,box.left,box.top,box.width(),box.height(),cols,rows);
    a.scan(board,t);invalidate();
   }catch(RuntimeException ex){notice("화면 분석 중단 · 수신을 다시 시작하세요.",true);}
  }
@@ -138,6 +141,10 @@ final class Eye extends View implements TextureView.SurfaceTextureListener {
     paint.setColor(0xCB091629);c.drawCircle(x,y,radius+2,paint);
     if(k>=0&&k<5){paint.setColor(colors[k]);c.drawCircle(x,y,radius*.83f,paint);}
     else{paint.setTextSize(radius*1.65f);paint.setTextAlign(Paint.Align.CENTER);paint.setColor(0xFFFFFFFF);c.drawText(""+board[i],x,y+radius*.56f,paint);}
+   }
+   if(tiles!=null&&tiles.length==board.length){
+    paint.setColor(0xFF2FD8FF);paint.setStrokeWidth(a.dp(2));paint.setStyle(Paint.Style.STROKE);
+    for(int i=0;i<board.length;i++)if(tiles[i]&&(Logic.basic(board[i])||Logic.power(board[i])))c.drawCircle(px(i),py(i),radius*1.35f,paint);
    }
    if(tip!=null&&tip.b<board.length){
     paint.setColor(0xFFFFE279);paint.setStrokeWidth(a.dp(3));paint.setStyle(Paint.Style.STROKE);

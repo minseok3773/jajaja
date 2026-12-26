@@ -31,6 +31,13 @@ public class Checks {
   // Same frame without power pieces: a match touching a lotus pot comes before a plain match.
   best=choose("?rrgr"+"?rgrg"+"r?gyy"+"r?Xry"+"yyXyr"+"y?Xyr",5);
   ok(best!=null&&best.id==5&&best.a==18&&best.b==19);
+  // Of two plain matches, the one lying on tinted floor comes first and counts as a target match.
+  {
+   char[] b="rrbry?????ggygb".toCharArray();boolean[] floor=new boolean[15];
+   ok(Logic.choose(b,5,order,allowed,floor).id==6);floor[11]=true;Logic.Move m=Logic.choose(b,5,order,allowed,floor);ok(m.id==5&&m.a==12);
+   floor=new boolean[15];floor[0]=true;m=Logic.choose(b,5,order,allowed,floor);ok(m.id==5&&m.a==2);
+   floor=new boolean[15];floor[4]=true;ok(Logic.choose(b,5,order,allowed,floor).id==6);
+  }
   order[0]=1;order[1]=0;ok(choose("TLLL",4).id==1);
   ok(choose("???L"+"L???",4)==null);
   ok(!Logic.stable("rrrrrrrrrrrrrrrr".toCharArray(),4));

@@ -20,7 +20,7 @@ class GridCheck{
   return g;
  }
  public static void main(String[] args){
-  pitch();
+  pitch();frame();tiles();
   check(loc.locate(p)==null);
   Locator.Grid a=make(7,7,45,350,42,48), b=make(7,7,16,120,42,48),c=make(7,7,29,48,32,36);
   Locator.Tracker t=new Locator.Tracker();
@@ -79,7 +79,23 @@ class GridCheck{
    boolean sack=r>2;if(sack&&(c>3&&c<8||r!=3&&r!=5&&r!=8&&r!=10))continue;
    on.add(new Locator.Dot(26+c*43f,202+r*48.4f-(sack?6:0),36,sack?34:39,sack?2:1+(r+c)%2*3));
   }
-  float[] v=Locator.fit(on,202,48.4f,false,true),u=Locator.fit(on,26,43,true,true);
+  int[] group=new int[on.size()];for(int i=0;i<group.length;i++)group[i]=on.get(i).hue+(on.get(i).hue==2?0:5);
+  float[] v=Locator.fit(on,group,202,48.4f,false,true),u=Locator.fit(on,group,26,43,true,true);
   if(Math.abs(v[1]-48.4)>.05||Math.abs(v[0]-202)>.5||Math.abs(u[1]-43)>.05)throw new AssertionError("pitch "+v[0]+" "+v[1]+" "+u[1]);
+ }
+ // An L-shaped board: the two cells cut out of the corner are outside its golden frame.
+ static void frame(){
+  Locator l=new Locator(396,792);int[] p=new int[396*792];Arrays.fill(p,0xff203060);
+  Locator.Grid g=new Locator.Grid(40/396f,100/792f,50/396f,50/792f,6,6);
+  int[][] lines={{140,100,340,100},{140,100,140,150},{40,150,140,150},{40,150,40,400},{340,100,340,400},{40,400,340,400}};
+  for(int[] q:lines)for(int y=q[1]-1;y<=q[3]+1;y++)for(int x=q[0]-1;x<=q[2]+1;x++)p[y*396+x]=0xfff5c846;
+  boolean[] open=new boolean[36];Arrays.fill(open,true);boolean[] out=l.outside(p,g,open);
+  for(int i=0;i<36;i++)if(out[i]!=(i<2))throw new AssertionError("frame "+i);
+ }
+ static void tiles(){
+  Locator l=new Locator(396,792);int[] p=new int[396*792];int[] floor={0xff93a7d9,0xffaad4f0,0xff6e73bd,0xff3c78c8,0xffa0603c};
+  for(int y=0;y<792;y++)for(int x=0;x<396;x++)p[y*396+x]=floor[Math.min(4,x/50)];
+  boolean[] t=l.tiles(p,0,0,250/396f,100/792f,5,2);
+  for(int i=0;i<10;i++)if(t[i]!=(i%5==1||i%5==3))throw new AssertionError("tile "+i);
  }
 }

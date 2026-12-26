@@ -64,7 +64,19 @@ final class Logic {
     }
    }return n;
  }
- static Move choose(char[] b,int w,int[] order,boolean[] on){
+ // Tinted floor cleared by the match itself: cells of the matched lines lying on it.
+ static int cover(char[] b,int w,int i,boolean[] tiles){
+  if(tiles==null||tiles.length!=b.length)return 0;
+  int n=0;
+  for(int step:new int[]{1,w}){
+   int x=step==1?1:0,y=1-x,l=line(b,w,i,x,y),k=line(b,w,i,-x,-y);
+   if(l+k<2)continue;
+   for(int s=-k;s<=l;s++)if(s!=0&&tiles[i+s*step])n++;
+  }
+  return !pattern(b,w,i).isEmpty()&&tiles[i]?n+1:n;
+ }
+ static Move choose(char[] b,int w,int[] order,boolean[] on){return choose(b,w,order,on,null);}
+ static Move choose(char[] b,int w,int[] order,boolean[] on,boolean[] tiles){
   Move best=null;
   for(int i=0;i<b.length;i++)for(int delta:new int[]{1,w}){
     int j=i+delta;if(j>=b.length||(delta==1&&j%w==0))continue;
@@ -72,7 +84,7 @@ final class Logic {
     if(power(x)&&power(y))a=x<y?""+x+y:""+y+x;
     else if(basic(x)&&basic(y)&&x!=y){
       b[i]=y;b[j]=x;a=pattern(b,w,i);z=pattern(b,w,j);
-      if(!a.isEmpty())near+=targets(b,w,i);if(!z.isEmpty())near+=targets(b,w,j);
+      if(!a.isEmpty())near+=targets(b,w,i)+cover(b,w,i,tiles);if(!z.isEmpty())near+=targets(b,w,j)+cover(b,w,j,tiles);
       b[i]=x;b[j]=y;
     }else continue;
     if(a.isEmpty()&&z.isEmpty())continue;
