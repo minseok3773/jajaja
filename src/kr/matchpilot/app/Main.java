@@ -15,7 +15,7 @@ public class Main extends Activity {
  String discovery="",deviceName="";
  long nextCheck,nextRegister;
  int retries;
- PhoneFinder finder;Mouse mouse;Eye eye;SharedPreferences prefs;
+ PhoneFinder finder;Mouse mouse;Eye eye;final Recorder recorder=new Recorder(this);Button record,speed;SharedPreferences prefs;
  final PlayLog log=new PlayLog();long afterAt;
  volatile boolean live;boolean run,once,firstOK,lastOK,guard;int misses;
  // Cells whose move failed twice, with the letter they showed. Probably not ordinary blocks.
@@ -104,6 +104,7 @@ public class Main extends Activity {
   LinearLayout r=row();share(r,btn("연결",PANEL,this::connect),1);share(r,btn("Wi-Fi",PANEL,this::wifi),1);share(r,btn("격자",PANEL,this::grid),1);share(r,btn("포인터",PANEL,this::calibrate),1);share(r,btn("규칙",PANEL,this::rules),1);controls.addView(r);
   r=row();share(r,btn("골드 기록",PANEL,this::budget),3);share(r,btn("한 수",PANEL,()->start(true)),2);
   play=btn("자동 플레이",MINT,()->{if(run||mouse.active)halt("직접 중지했습니다.");else start(false);});share(r,play,5);controls.addView(r);
+  r=row();speed=btn("포인터 속도 "+mouse.level,PANEL,this::speed);share(r,speed,1);record=btn("녹화",PANEL,this::record);share(r,record,1);controls.addView(r);
   setContentView(root);
   if(!allowed()||!modePermission())ask();
   root.postDelayed(new Runnable(){public void run(){
@@ -111,6 +112,11 @@ public class Main extends Activity {
     if(run&&SystemClock.elapsedRealtime()-lastFrame>1500)halt("수신 영상이 멈춰 중지했습니다.");
     if(live&&SystemClock.elapsedRealtime()>=nextCheck){
      nextCheck=SystemClock.elapsedRealtime()+900;refreshDiscovery();
+    }
+    if(recorder.on){
+     long s=(SystemClock.elapsedRealtime()-recorder.begun)/1000;
+     record.setText(String.format(Locale.US,"녹화 끝내기  %d:%02d",s/60,s%60));
+     if(s*1000>=Recorder.LONGEST)stopRecord();
     }
     root.postDelayed(this,350);
   }},350);
@@ -158,10 +164,93 @@ public class Main extends Activity {
   if(PairStatus.closeReceiver(true,eye.rx!=null))eye.close();
   super.onStop();
  }
- protected void onDestroy(){if(finder!=null)finder.close();mouse.close();super.onDestroy();}
+ protected void onDestroy(){stopRecord();recorder.io.shutdown();if(finder!=null)finder.close();mouse.close();super.onDestroy();}
  public boolean onKeyDown(int k,KeyEvent e){if((run||mouse.active)&&(k==24||k==25||k==4)){halt("긴급 정지");return true;}return super.onKeyDown(k,e);}
- void saveCheck(){prefs.edit().putBoolean("firstOK",firstOK).putBoolean("lastOK",lastOK).apply();}
- void resetCheck(){firstOK=lastOK=false;saveCheck();last=null;eye.tip=null;info();}
+ void saveCheck(){prefs.edit().putBoolean("firstOK",firstOK).putBoolean("lastOK",lastOK).apply();if(firstOK&&lastOK)keepPlace();}
+ // The phone turns pointer speed into distance, so every speed has its own confirmed position.
+ void keepPlace(){prefs.edit().putString("place"+mouse.level,x1+","+y1+","+x2+","+y2+","+ax+","+ay+","+bx+","+by+","+prefs.getInt("calW",0)+","+prefs.getInt("calH",0)).apply();}
+ boolean findPlace(){
+  String[] v=prefs.getString("place"+mouse.level,"").split(",");if(v.length!=10)return false;
+  try{
+   int a=Integer.parseInt(v[0]),b=Integer.parseInt(v[1]),c=Integer.parseInt(v[2]),d=Integer.parseInt(v[3]);
+   float e=Float.parseFloat(v[4]),f=Float.parseFloat(v[5]),g=Float.parseFloat(v[6]),h=Float.parseFloat(v[7]);
+   int w=Integer.parseInt(v[8]),high=Integer.parseInt(v[9]);
+   if(pane.size!=null&&w>0&&(w!=pane.size.w||high!=pane.size.h))return false;
+   prefs.edit().putInt("calW",w).putInt("calH",high).apply();
+   x1=a;y1=b;x2=c;y2=d;ax=e;ay=f;bx=g;by=h;
+  }catch(NumberFormatException e){return false;}
+  prefs.edit().putInt("x1",x1).putInt("x2",x2).putInt("y1",y1).putInt("y2",y2).putFloat("ax",ax).putFloat("ay",ay).putFloat("bx",bx).putFloat("by",by).apply();
+  return true;
+ }
+ void speed(){
+  halt("포인터 속도를 고르세요.");
+  int old=mouse.level;int[] pick={old};
+  LinearLayout l=col();
+  TextView now=label("",22,MINT);now.setGravity(Gravity.CENTER);l.addView(now);
+  SeekBar bar=new SeekBar(this);bar.setMax(Pace.STEP.length-1);l.addView(bar,new LinearLayout.LayoutParams(-1,dp(48)));
+  Runnable show=()->{now.setText(pick[0]+" / "+Pace.STEP.length+(pick[0]==Pace.NORMAL?"  ·  기본":""));if(bar.getProgress()!=pick[0]-1)bar.setProgress(pick[0]-1);};
+  bar.setProgress(old-1);
+  bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+   public void onProgressChanged(SeekBar s,int n,boolean user){pick[0]=n+1;show.run();}
+   public void onStartTrackingTouch(SeekBar s){}
+   public void onStopTrackingTouch(SeekBar s){}
+  });
+  LinearLayout r=row();
+  share(r,btn("− 느리게",PANEL,()->{pick[0]=Pace.level(pick[0]-1);show.run();}),1);
+  share(r,btn("＋ 빠르게",PANEL,()->{pick[0]=Pace.level(pick[0]+1);show.run();}),1);l.addView(r);show.run();
+  l.addView(label("아이폰은 포인터가 빠를수록 더 멀리 보냅니다. 그래서 처음 쓰는 속도에서는 두 칸의 위치를 다시 맞춰야 합니다. 한 번 맞춘 속도는 기억하므로 다시 골라도 맞출 필요가 없습니다. 아이폰의 추적 속도를 바꿨다면 새로 맞추세요. 너무 빠르면 위치가 어긋날 수 있습니다.",15,WHITE));
+  ScrollView sc=new ScrollView(this);sc.addView(l);l.setPadding(dp(16),dp(8),dp(16),dp(12));
+  new AlertDialog.Builder(this).setTitle("포인터 속도").setView(sc).setNegativeButton("취소",null).setPositiveButton("이 속도로 바꾸기",(d,i)->{
+   if(pick[0]==old)return;
+   if(firstOK&&lastOK)keepPlace();
+   mouse.level=pick[0];prefs.edit().putInt("speed",mouse.level).apply();speed.setText("포인터 속도 "+mouse.level);
+   firstOK=lastOK=findPlace();saveCheck();last=null;info();
+   if(firstOK)say("속도 "+mouse.level+"에서 맞춘 위치를 불러왔습니다. 한 수를 시험하세요.");
+   else need("속도 "+mouse.level+"의 위치를 맞춰야 합니다","판이 보이는 상태에서 포인터를 열고, 두 칸 모두 위치 시험과 중심 일치 확인을 하세요.","포인터 열기",()->play.postDelayed(this::calibrate,300));
+  }).show();
+ }
+ void record(){
+  if(recorder.on){stopRecord();return;}
+  if(recorder.closing){toast("녹화를 저장하는 중입니다.");return;}
+  if(!Recorder.supported()){toast("안드로이드 10 이상에서 녹화할 수 있습니다.");return;}
+  if(!recorder.any()||run){startRecord();return;}
+  menu("녹화",new String[]{"새로 녹화","마지막 녹화 보기와 공유"},i->{if(i==0)startRecord();else recordDone();});
+ }
+ void startRecord(){
+  if(eye.rx==null||eye.prev==0||SystemClock.elapsedRealtime()-eye.prev>1500){need("아이폰 화면이 들어오지 않습니다","화면이 보이는 상태에서 녹화를 시작하세요.","Wi-Fi 열기",this::wifi);return;}
+  if(!prefs.getBoolean("recordOK",false)){
+   new AlertDialog.Builder(this).setTitle("아이폰 화면 녹화").setMessage("아이폰에 보이는 화면이 모두 녹화됩니다. 알림과 대화 내용도 찍히니 게임을 연 뒤에 시작하고, 스트림 키나 비밀번호가 보이는 화면은 피하세요. 소리는 녹음하지 않습니다.\n\n파일은 이 갤럭시의 갤러리에만 저장됩니다. 직접 보내기 전에는 밖으로 나가지 않습니다. 한 번에 10분까지 녹화합니다.")
+    .setPositiveButton("녹화 시작",(d,i)->{prefs.edit().putBoolean("recordOK",true).apply();startRecord();}).setNegativeButton("취소",null).show();return;
+  }
+  recorder.start();record.setTextColor(BG);record.setBackground(bg(RED));record.setText("녹화 끝내기  0:00");
+  toast("녹화를 시작했습니다. 아이폰에서 직접 플레이해도 됩니다.");
+ }
+ void stopRecord(){
+  if(!recorder.on)return;
+  recorder.stop(()->{
+   if(isDestroyed())return;
+   if(!recorder.any()){toast("녹화를 저장하지 못했습니다. 저장 공간을 확인하세요.");return;}
+   if(run||!live||!hasWindowFocus())toast("녹화를 갤러리에 저장했습니다.");else recordDone();
+  });
+  record.setText("녹화");record.setTextColor(WHITE);record.setBackground(bg(PANEL));
+ }
+ void recordDone(){
+  halt("녹화를 저장했습니다.");
+  LinearLayout l=col();
+  l.addView(label("장면 사진 "+recorder.photos.size()+"장 · 영상 "+(recorder.video==null?"없음":"1개"),18,MINT));
+  l.addView(label("갤러리의 MatchPilot 앨범에 저장했습니다. 장면 사진에는 판이 바뀔 때마다의 모습과 앱이 읽은 글자가 함께 들어 있습니다. 보내기 전에 개인 정보가 찍히지 않았는지 확인하세요.",15,WHITE));
+  l.addView(label("쓰던 대화에 올리려면 대화창의 첨부 버튼에서 MatchPilot 앨범을 고르세요. 장면 사진을 먼저 보내면 됩니다.",15,WHITE));
+  if(!recorder.photos.isEmpty())l.addView(btn("장면 사진 공유",MINT,()->send(new ArrayList<>(recorder.photos),"image/jpeg")));
+  if(recorder.video!=null)l.addView(btn("영상 공유",PANEL,()->send(new ArrayList<>(Collections.singletonList(recorder.video)),"video/mp4")));
+  l.addView(label("다른 앱으로 넘어가면 화면 수신이 끊깁니다. 돌아와서 Wi-Fi를 다시 켜세요.",14,MUTED));
+  dialog("녹화 저장 완료",l);
+ }
+ void send(ArrayList<android.net.Uri> files,String type){
+  Intent i=new Intent(files.size()>1?Intent.ACTION_SEND_MULTIPLE:Intent.ACTION_SEND).setType(type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+  if(files.size()>1)i.putParcelableArrayListExtra(Intent.EXTRA_STREAM,files);else i.putExtra(Intent.EXTRA_STREAM,files.get(0));
+  startActivity(Intent.createChooser(i,"녹화 공유"));
+ }
+ void resetCheck(){firstOK=lastOK=false;saveCheck();SharedPreferences.Editor e=prefs.edit();for(int i=1;i<=Pace.STEP.length;i++)e.remove("place"+i);e.apply();last=null;eye.tip=null;info();}
  void saveBox(){RectF b=eye.box;prefs.edit().putFloat("wifileft",b.left).putFloat("wifiright",b.right).putFloat("wifitop",b.top).putFloat("wifibottom",b.bottom).putInt("cols",eye.cols).putInt("rows",eye.rows).apply();}
  void info(){status.setText((eye.auto&&eye.tracker.lock==null?"판 탐색 중":(eye.auto?"자동 ":"수동 ")+eye.cols+"×"+eye.rows)+" · "+(run?"실행 중  "+turns+"수":firstOK&&lastOK?"위치 확인됨":"위치 확인 필요")+" · "+String.format(Locale.US,"%,d / 2,800 G",spent));}
  void btUpdate(){bt.setText(!allowed()?"권한 필요":mouse.ready()?"연결됨":mouse.registered?"연결 준비됨":"연결 대기");}
@@ -180,7 +269,8 @@ public class Main extends Activity {
   "4   블록과 포인터","특수 블록 또는 잘못 인식한 칸을 눌러 모양을 등록하세요. L 라이트볼 · T TNT · P 프로펠러 · R 로켓 · X 목표. 종류마다 최근 예시 4개까지 저장하며 앱을 다시 열어도 유지합니다. 로켓처럼 방향이나 색이 다른 모양은 각각 등록하세요. 로켓·TNT·프로펠러·라이트볼은 기본 모양이 들어 있어 자동으로 구분합니다. 연꽃 통, 통나무와 말 조각, 잠수 헬멧, 보라색 구슬 더미, 줄무늬 지붕 가게는 목표 장애물 X로 표시합니다. 기본 모양으로 확인된 칸은 잘못 등록되지 않도록 바꿀 수 없습니다. 다르게 표시되면 칸을 눌러 직접 등록하세요. 같은 색 블록과 모양이 크게 다른 칸은 ?로 제외합니다.",
   "포인터에서 표시한 두 칸의 중심을 직접 확인합니다. 한 수를 먼저 시험한 뒤 자동 플레이를 누르세요. 같은 연결에서 판이 바뀌면 격자와 포인터 위치를 확인하고 다시 시작하세요.",
   "5   플레이 기록","한 수나 자동 플레이로 움직인 판의 글자와 선택한 수를 기억합니다. 화면 사진, 주소와 키, 기기 이름은 넣지 않습니다. 아래 버튼을 눌러 직접 공유할 때만 밖으로 나가며 앱을 종료하면 지워집니다.",
-  "6   멈추기","중지 또는 공기계 음량 버튼으로 멈춥니다. 화면 방송은 아이폰에서 따로 종료하세요. 광고나 골드 사용은 아이폰에서 직접 진행하세요. 공기계는 광고를 재생하거나 골드를 결제하지 않습니다. 화면 오인식에 대비해 지켜보며 사용하세요."})
+  "6   포인터 속도와 녹화","포인터 속도는 1부터 10까지 고릅니다. 처음 쓰는 속도에서는 두 칸의 위치를 다시 맞추고, 맞춘 위치는 속도마다 기억합니다. 녹화를 누르면 받은 화면을 영상과 장면 사진으로 갤러리의 MatchPilot 앨범에 저장합니다. 앱이 잘못 읽는 판은 녹화를 켠 채 아이폰에서 직접 플레이한 뒤 장면 사진을 보내세요. 파일은 직접 공유할 때만 밖으로 나갑니다.",
+  "7   멈추기","중지 또는 공기계 음량 버튼으로 멈춥니다. 화면 방송은 아이폰에서 따로 종료하세요. 광고나 골드 사용은 아이폰에서 직접 진행하세요. 공기계는 광고를 재생하거나 골드를 결제하지 않습니다. 화면 오인식에 대비해 지켜보며 사용하세요."})
    l.addView(label(s,s.length()<20?18:15,s.length()<20?MINT:WHITE));
   l.addView(btn("플레이 기록 공유 · "+log.lines.size()+"줄",PANEL,this::shareLog));
   dialog("처음 사용하는 방법",l);

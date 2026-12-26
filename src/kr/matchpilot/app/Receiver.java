@@ -90,6 +90,7 @@ final class Receiver extends Thread implements Ingest.Video {
   drain(0);
   int i=codec.dequeueInputBuffer(30000);if(i<0)throw new IOException("lag");
   ByteBuffer input=codec.getInputBuffer(i);input.clear();input.put(data);codec.queueInputBuffer(i,0,data.length,pts,0);
+  eye.a.recorder.frame(oldSps,oldPps,source,data,pts,key);
   drain(3000);
  }
  static int num(MediaFormat f,String name,int fallback){return f.containsKey(name)?f.getInteger(name):fallback;}

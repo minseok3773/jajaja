@@ -5,7 +5,7 @@ import java.util.*;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 
-/** Receive one local RTMP v3 publisher. No playback, relay, audio output or storage. */
+/** Receive one local RTMP v3 publisher. No playback, relay or audio output. Storage is up to the receiver. */
 final class Ingest {
  interface Video {void config(byte[] sps,byte[] pps)throws Exception;void picture(byte[] frame,long pts,boolean key)throws Exception;}
  final Video video;

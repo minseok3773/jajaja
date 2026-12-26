@@ -11,10 +11,10 @@ final class Mouse implements BluetoothProfile.ServiceListener {
  final Object lock=new Object();final Pace pace=new Pace();volatile String why="중지했습니다.";
  volatile boolean registered,active,down;boolean opened,pending;
  volatile int job,sent,failed;
- int kind;boolean swap;
+ int kind,level;boolean swap;
  volatile int protocol=-1;int asked,joins,drops,moved;
  String detail(){return "진단 "+MouseFormat.NAME[kind].charAt(0)+" · "+(protocol<0?"요청 없음":protocol==0?"부트":"리포트")+" · 문의 "+asked+"회 · 연결 "+joins+" · 끊김 "+drops+" · 전송 "+sent+" · 실패 "+failed+" · 손 "+moved+" · 지연 "+pace.worst;}
- Mouse(Main a){this.a=a;kind=Math.max(0,Math.min(MouseFormat.COUNT-1,a.prefs.getInt("mouseKind",0)));BluetoothManager bm=a.getSystemService(BluetoothManager.class);adapter=bm==null?null:bm.getAdapter();}
+ Mouse(Main a){this.a=a;level=Pace.level(a.prefs.getInt("speed",Pace.NORMAL));kind=Math.max(0,Math.min(MouseFormat.COUNT-1,a.prefs.getInt("mouseKind",0)));BluetoothManager bm=a.getSystemService(BluetoothManager.class);adapter=bm==null?null:bm.getAdapter();}
  void init(){
   if(adapter==null||!adapter.isEnabled()){a.say("블루투스를 켠 뒤 연결을 눌러 주세요.");return;}
   if(hid!=null){if(!registered)register();return;}
@@ -85,9 +85,7 @@ final class Mouse implements BluetoothProfile.ServiceListener {
  void cancel(){synchronized(lock){job++;active=false;if(down)report(0,0,0);down=false;}}
  void close(){cancel();try{if(hid!=null){if(registered)hid.unregisterApp();adapter.closeProfileProxy(BluetoothProfile.HID_DEVICE,hid);}}catch(Exception ignored){}}
  // Each replay starts at the top-left corner. Keep report size and cadence uniform.
- void axis(ArrayList<int[]> q,int distance,boolean x,int button){
-  while(distance!=0){int d=Math.max(-8,Math.min(8,distance));distance-=d;q.add(new int[]{button,x?d:0,x?0:d,18});}
- }
+ void axis(ArrayList<int[]> q,int distance,boolean x,int button){Pace.axis(q,distance,x,button,level);}
  void move(int x,int y,int dx,int dy,Runnable done){
   if(!ready()||active)return;
   ArrayList<int[]> q=new ArrayList<>();

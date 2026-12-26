@@ -40,6 +40,7 @@ final class Eye extends View implements TextureView.SurfaceTextureListener {
  void notice(String text,boolean end){if(end)close();a.say(text);}
  void close(){
   if(rx==null)return;
+  a.stopRecord();
   rx.shutdown();rx=null;
   if(a.play!=null)a.halt("화면 공유가 중지되었습니다.");
   cut=false;clearGrid();a.info();a.lastFrame=prev=0;sample.eraseColor(Main.BG);Arrays.fill(pixels,0);
@@ -54,6 +55,7 @@ final class Eye extends View implements TextureView.SurfaceTextureListener {
   try{
    if(view.getBitmap(sample)==null)return;
    sample.getPixels(pixels,0,W,0,0,W,H);prev=t;
+   a.recorder.see(pixels,W,H,t,board,cols,a.run);
    boolean now=a.pane.size!=null&&a.pane.size.maybeCut(pixels,W,H);if(now!=cut){cut=now;a.updateSize();}
    if(a.original){a.lastFrame=t;invalidate();return;}
    Locator.Grid detected=null;

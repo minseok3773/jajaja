@@ -28,3 +28,5 @@ java -m jdk.compiler/com.sun.tools.javac.Main -encoding UTF-8 -d out/tests src/k
 java -cp out/tests kr.matchpilot.app.MouseCheck
 java -m jdk.compiler/com.sun.tools.javac.Main -encoding UTF-8 -d out/tests src/kr/matchpilot/app/Pace.java tests/PaceCheck.java
 java -cp out/tests kr.matchpilot.app.PaceCheck
+java -m jdk.compiler/com.sun.tools.javac.Main -encoding UTF-8 -d out/tests src/kr/matchpilot/app/Moments.java tests/MomentCheck.java
+java -cp out/tests kr.matchpilot.app.MomentCheck
