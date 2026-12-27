@@ -15,7 +15,7 @@ public class Main extends Activity {
  String discovery="",deviceName="";
  long nextCheck,nextRegister;
  int retries;
- PhoneFinder finder;Mouse mouse;Eye eye;final Recorder recorder=new Recorder(this);Button record,speed;SharedPreferences prefs;
+ PhoneFinder finder;Mouse mouse;Eye eye;final Recorder recorder=new Recorder(this);Button record,speed,touch;boolean byTouch;float[] nextTouch;SharedPreferences prefs;
  final PlayLog log=new PlayLog();long afterAt;
  volatile boolean live;boolean run,once,firstOK,lastOK,guard;int misses;
  // Cells whose move failed twice, with the letter they showed. Probably not ordinary blocks.
@@ -104,7 +104,7 @@ public class Main extends Activity {
   LinearLayout r=row();share(r,btn("연결",PANEL,this::connect),1);share(r,btn("Wi-Fi",PANEL,this::wifi),1);share(r,btn("격자",PANEL,this::grid),1);share(r,btn("포인터",PANEL,this::calibrate),1);share(r,btn("규칙",PANEL,this::rules),1);controls.addView(r);
   r=row();share(r,btn("골드 기록",PANEL,this::budget),3);share(r,btn("한 수",PANEL,()->start(true)),2);
   play=btn("자동 플레이",MINT,()->{if(run||mouse.active)halt("직접 중지했습니다.");else start(false);});share(r,play,5);controls.addView(r);
-  r=row();speed=btn("포인터 속도 "+mouse.level,PANEL,this::speed);share(r,speed,1);record=btn("녹화",PANEL,this::record);share(r,record,1);controls.addView(r);
+  r=row();speed=btn("포인터 속도 "+mouse.level,PANEL,this::speed);share(r,speed,1);touch=btn("터치 조작",PANEL,this::touchMode);share(r,touch,1);record=btn("녹화",PANEL,this::record);share(r,record,1);controls.addView(r);
   setContentView(root);
   if(!allowed()||!modePermission())ask();
   root.postDelayed(new Runnable(){public void run(){
@@ -115,7 +115,7 @@ public class Main extends Activity {
     }
     if(recorder.on){
      long s=(SystemClock.elapsedRealtime()-recorder.begun)/1000;
-     record.setText(String.format(Locale.US,"녹화 끝내기  %d:%02d",s/60,s%60));
+     record.setText(String.format(Locale.US,"녹화 중 %d:%02d",s/60,s%60));
      if(s*1000>=Recorder.LONGEST)stopRecord();
     }
     root.postDelayed(this,350);
@@ -222,7 +222,7 @@ public class Main extends Activity {
    new AlertDialog.Builder(this).setTitle("아이폰 화면 녹화").setMessage("아이폰에 보이는 화면이 모두 녹화됩니다. 알림과 대화 내용도 찍히니 게임을 연 뒤에 시작하고, 스트림 키나 비밀번호가 보이는 화면은 피하세요. 소리는 녹음하지 않습니다.\n\n파일은 이 갤럭시의 갤러리에만 저장됩니다. 직접 보내기 전에는 밖으로 나가지 않습니다. 한 번에 10분까지 녹화합니다.")
     .setPositiveButton("녹화 시작",(d,i)->{prefs.edit().putBoolean("recordOK",true).apply();startRecord();}).setNegativeButton("취소",null).show();return;
   }
-  recorder.start();record.setTextColor(BG);record.setBackground(bg(RED));record.setText("녹화 끝내기  0:00");
+  recorder.start();record.setTextColor(BG);record.setBackground(bg(RED));record.setText("녹화 중 0:00");
   toast("녹화를 시작했습니다. 아이폰에서 직접 플레이해도 됩니다.");
  }
  void stopRecord(){
@@ -255,7 +255,7 @@ public class Main extends Activity {
  void info(){status.setText((eye.auto&&eye.tracker.lock==null?"판 탐색 중":(eye.auto?"자동 ":"수동 ")+eye.cols+"×"+eye.rows)+" · "+(run?"실행 중  "+turns+"수":firstOK&&lastOK?"위치 확인됨":"위치 확인 필요")+" · "+String.format(Locale.US,"%,d / 2,800 G",spent));}
  void btUpdate(){bt.setText(!allowed()?"권한 필요":mouse.ready()?"연결됨":mouse.registered?"연결 준비됨":"연결 대기");}
  void off(String s){resetCheck();halt(s);}
- void halt(String s){mouse.cancel();if(run)log.add("끝 "+s);run=false;sent=null;eye.tip=null;eye.invalidate();play.setText("자동 플레이");play.setBackground(bg(MINT));info();say(s);}
+ void halt(String s){mouse.cancel();nextTouch=null;eye.mark=null;if(run)log.add("끝 "+s);run=false;sent=null;eye.tip=null;eye.invalidate();play.setText("자동 플레이");play.setBackground(bg(MINT));info();say(s);}
  void help(){
   if(run||mouse.active)halt("도움말을 열어 멈췄습니다.");
 
@@ -270,7 +270,8 @@ public class Main extends Activity {
   "포인터에서 표시한 두 칸의 중심을 직접 확인합니다. 한 수를 먼저 시험한 뒤 자동 플레이를 누르세요. 같은 연결에서 판이 바뀌면 격자와 포인터 위치를 확인하고 다시 시작하세요.",
   "5   플레이 기록","한 수나 자동 플레이로 움직인 판의 글자와 선택한 수를 기억합니다. 화면 사진, 주소와 키, 기기 이름은 넣지 않습니다. 아래 버튼을 눌러 직접 공유할 때만 밖으로 나가며 앱을 종료하면 지워집니다.",
   "6   포인터 속도와 녹화","포인터 속도는 1부터 10까지 고릅니다. 처음 쓰는 속도에서는 두 칸의 위치를 다시 맞추고, 맞춘 위치는 속도마다 기억합니다. 녹화를 누르면 받은 화면을 영상과 장면 사진으로 갤러리의 MatchPilot 앨범에 저장합니다. 앱이 잘못 읽는 판은 녹화를 켠 채 아이폰에서 직접 플레이한 뒤 장면 사진을 보내세요. 파일은 직접 공유할 때만 밖으로 나갑니다.",
-  "7   멈추기","중지 또는 공기계 음량 버튼으로 멈춥니다. 화면 방송은 아이폰에서 따로 종료하세요. 광고나 골드 사용은 아이폰에서 직접 진행하세요. 공기계는 광고를 재생하거나 골드를 결제하지 않습니다. 화면 오인식에 대비해 지켜보며 사용하세요."})
+  "7   터치 조작","터치 조작을 켜면 갤럭시에서 누른 곳을 아이폰에서도 클릭합니다. 밀면 끌기가 됩니다. 켜 둔 동안에는 칸을 눌러 모양을 등록할 수 없습니다. 앱을 다시 열면 꺼져 있습니다.",
+  "8   멈추기","중지 또는 공기계 음량 버튼으로 멈춥니다. 화면 방송은 아이폰에서 따로 종료하세요. 광고나 골드 사용은 아이폰에서 직접 진행하세요. 공기계는 광고를 재생하거나 골드를 결제하지 않습니다. 화면 오인식에 대비해 지켜보며 사용하세요."})
    l.addView(label(s,s.length()<20?18:15,s.length()<20?MINT:WHITE));
   l.addView(btn("플레이 기록 공유 · "+log.lines.size()+"줄",PANEL,this::shareLog));
   dialog("처음 사용하는 방법",l);
@@ -631,6 +632,47 @@ public class Main extends Activity {
  }
  int known(char[] b){int k=0;for(char c:b)if(Logic.basic(c)||Logic.power(c))k++;return k;}
  boolean similar(char[] b){float n=light();return n>baseLight*.74f&&n<baseLight*1.32f&&known(b)>=baseKnown*.72f;}
+ boolean seen(){return eye.rx!=null&&!eye.rx.stopped&&eye.prev>0&&SystemClock.elapsedRealtime()-eye.prev<1500;}
+ boolean touchAllowed(){return byTouch&&!run&&firstOK&&lastOK&&seen();}
+ boolean touchReady(){
+  if(!mouse.ready()){need("블루투스 마우스가 연결되지 않았습니다","먼저 아이폰과 연결해야 합니다.","연결하기",this::connect);return false;}
+  if(!seen()){need("아이폰 화면이 들어오지 않습니다","화면이 보여야 누를 곳을 정할 수 있습니다.","Wi-Fi 열기",this::wifi);return false;}
+  if(!firstOK||!lastOK){need("포인터 위치를 확인해야 합니다","퍼즐판이 보이는 상태에서 두 칸의 위치를 맞춘 뒤 사용할 수 있습니다.","포인터 열기",()->play.postDelayed(this::calibrate,300));return false;}
+  return true;
+ }
+ void touchMode(){
+  if(byTouch){setTouch(false);halt("터치 조작을 껐습니다. 칸을 누르면 모양을 등록합니다.");return;}
+  halt("화면을 누르면 아이폰의 같은 곳을 누릅니다.");
+  if(!touchReady())return;
+  if(prefs.getBoolean("touchOK",false)){setTouch(true);return;}
+  new AlertDialog.Builder(this).setTitle("터치 조작").setMessage("갤럭시에 보이는 아이폰 화면을 누르면 아이폰의 같은 곳을 클릭합니다. 손가락으로 밀면 그 방향으로 끕니다.\n\n포인터가 왼쪽 위에서 출발해 찾아가므로 몇 초 늦게 눌립니다. 분홍 동그라미가 사라지면 끝난 것입니다. 퍼즐판에서 멀리 떨어진 버튼은 조금 어긋날 수 있습니다.\n\n실제로 눌리므로 결제나 골드 사용 버튼은 아이폰에서 직접 누르세요. 음량 버튼을 누르면 멈춥니다.")
+   .setPositiveButton("켜기",(d,i)->{prefs.edit().putBoolean("touchOK",true).apply();setTouch(true);}).setNegativeButton("취소",null).show();
+ }
+ void setTouch(boolean now){byTouch=now;touch.setText(now?"터치 켜짐":"터치 조작");touch.setTextColor(now?BG:WHITE);touch.setBackground(bg(now?MINT:PANEL));}
+ // A touch made while the pointer is still busy waits; only the newest one is kept.
+ void touch(float x,float y,float u,float v){
+  if(run){toast("자동 플레이를 멈춘 뒤 누르세요.");return;}
+  if(!touchReady())return;
+  if(mouse.active){if(mouse.hand){nextTouch=new float[]{x,y,u,v};toast("앞의 조작이 끝나면 누릅니다.");}return;}
+  int[] from=point(x,y),to=point(u,v);
+  if(from==null||to==null){say("좌표를 계산하지 못했습니다. 포인터를 다시 맞추세요.");return;}
+  eye.mark=new float[]{x,y,u,v};eye.tip=null;eye.invalidate();
+  say(x==u&&y==v?"아이폰의 같은 곳을 누르는 중입니다.":"아이폰에서 끄는 중입니다.");
+  mouse.touch(from[0],from[1],to[0]-from[0],to[1]-from[1],()->{
+   eye.mark=null;eye.invalidate();say("눌렀습니다. 아이폰 화면을 확인하세요.");
+   float[] n=nextTouch;nextTouch=null;if(n!=null)touch(n[0],n[1],n[2],n[3]);
+  });
+ }
+ // The two confirmed cells give the scale for the whole picture, also outside the board.
+ int[] point(float x,float y){
+  float l=ax,t=ay,r=bx,b=by;
+  if(!eye.auto){
+   float w=eye.box.width()/eye.cols/2,h=eye.box.height()/eye.rows/2;
+   l=eye.box.left+w;r=eye.box.right-w;t=eye.box.top+h;b=eye.box.bottom-h;
+  }
+  if(r-l<.05f||b-t<.05f||x2<=x1||y2<=y1)return null;
+  return new int[]{limit(Locator.map(x,l,r,x1,x2)),limit(Locator.map(y,t,b,y1,y2))};
+ }
  boolean dragAllowed(){
   return run&&(!eye.auto||sentGrid!=null&&sentGrid.same(eye.tracker.lock))&&eye.rx!=null&&!eye.rx.stopped&&firstOK&&lastOK&&eye.tip!=null&&eye.board!=null&&sent!=null&&SystemClock.elapsedRealtime()-lastFrame<1200&&similar(eye.board)&&diff(sent,eye.board)<=1&&(eye.board[eye.tip.a]==sent[eye.tip.a]||eye.board[eye.tip.a]=='?')&&eye.board[eye.tip.b]==sent[eye.tip.b];
  }
