@@ -30,3 +30,5 @@ java -m jdk.compiler/com.sun.tools.javac.Main -encoding UTF-8 -d out/tests src/k
 java -cp out/tests kr.matchpilot.app.PaceCheck
 java -m jdk.compiler/com.sun.tools.javac.Main -encoding UTF-8 -d out/tests src/kr/matchpilot/app/Moments.java tests/MomentCheck.java
 java -cp out/tests kr.matchpilot.app.MomentCheck
+java -m jdk.compiler/com.sun.tools.javac.Main -encoding UTF-8 -d out/tests src/kr/matchpilot/app/Pad.java tests/PadCheck.java
+java -cp out/tests kr.matchpilot.app.PadCheck

@@ -18,17 +18,16 @@ public class PaceCheck {
    }
   }
   if(Pace.STEP[Pace.NORMAL-1]!=8||Pace.level(0)!=1||Pace.level(99)!=10)throw new AssertionError("usual speed");
-  for(int level=1;level<=10;level++)for(int[] g:new int[][]{{200,300,0,0,1},{200,300,43,0,0},{200,300,0,-90,1},{200,300,0,0,0}}){
+  for(int level=1;level<=10;level++)for(int[] g:new int[][]{{200,300,43,0},{200,300,0,-90},{200,300,0,0}}){
    int x=0,y=0,down=0,up=0,px=0,py=0,ex=0,ey=0;boolean held=false;
-   for(int[] r:Pace.plan(g[0],g[1],g[2],g[3],g[4]==1,level)){
+   for(int[] r:Pace.plan(g[0],g[1],g[2],g[3],level)){
     x=Math.max(0,x+r[1]);y=Math.max(0,y+r[2]);
     if(r[0]==1&&!held){down++;px=x;py=y;}if(r[0]==0&&held){up++;ex=x;ey=y;}held=r[0]==1;
    }
-   boolean press=g[4]==1||g[2]!=0||g[3]!=0;
+   boolean press=g[2]!=0||g[3]!=0;
    if(held||down!=(press?1:0)||up!=down)throw new AssertionError("button");
    if(press?px!=200||py!=300||ex!=200+g[2]||ey!=300+g[3]||x!=0||y!=0:x!=200||y!=300)throw new AssertionError("place");
   }
-  if(Pace.kind(3,4,14)!=0||Pace.kind(-60,20,14)!=1||Pace.kind(10,80,14)!=2)throw new AssertionError("finger");
   System.out.println("PASS 120 evenly paced steps, order and stop");
  }
 }

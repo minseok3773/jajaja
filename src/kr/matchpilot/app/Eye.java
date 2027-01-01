@@ -57,7 +57,7 @@ final class Eye extends View implements TextureView.SurfaceTextureListener {
    sample.getPixels(pixels,0,W,0,0,W,H);prev=t;
    a.recorder.see(pixels,W,H,t,board,cols,a.run);
    boolean now=a.pane.size!=null&&a.pane.size.maybeCut(pixels,W,H);if(now!=cut){cut=now;a.updateSize();}
-   if(a.original){a.lastFrame=t;invalidate();return;}
+   if(a.original||a.byTouch){a.lastFrame=t;invalidate();return;} // the touchpad needs the main thread free
    Locator.Grid detected=null;
    if(auto){
     detected=locator.locate(pixels);
@@ -104,30 +104,8 @@ final class Eye extends View implements TextureView.SurfaceTextureListener {
  }
  float px(int i){return (box.left+(i%cols+.5f)*box.width()/cols)*getWidth();}
  float py(int i){return (box.top+(i/cols+.5f)*box.height()/rows)*getHeight();}
- float[] mark; // where the finger went down and came up, as shares of the picture
  protected void onDraw(Canvas c){
-  scene(c);
-  float[] m=mark;if(m==null)return;
-  float w=getWidth(),h=getHeight();
-  paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(a.dp(3));paint.setColor(0xFFFF7BD5);
-  c.drawCircle(m[0]*w,m[1]*h,a.dp(14),paint);
-  if(m[0]!=m[2]||m[1]!=m[3])c.drawLine(m[0]*w,m[1]*h,m[2]*w,m[3]*h,paint);
-  paint.setStyle(Paint.Style.FILL);
- }
- private float downX,downY;private boolean held;
- private boolean finger(MotionEvent e){
-  int what=e.getActionMasked();
-  if(what==0){downX=e.getX();downY=e.getY();held=true;}
-  else if(what==MotionEvent.ACTION_CANCEL||what==MotionEvent.ACTION_POINTER_DOWN)held=false;
-  else if(what==1&&held){
-   held=false;float w=getWidth(),h=getHeight(),dx=e.getX()-downX,dy=e.getY()-downY;int k=Pace.kind(dx,dy,a.dp(14));
-   float x=clamp(downX/w,0,1),y=clamp(downY/h,0,1);
-   a.touch(x,y,k==1?clamp(e.getX()/w,0,1):x,k==2?clamp(e.getY()/h,0,1):y);
-  }
-  return true;
- }
- private void scene(Canvas c){
-  if(a.original&&rx!=null&&prev>0)return;
+  if((a.original||a.byTouch)&&rx!=null&&prev>0)return;
   if(board==null){
    if(auto&&rx!=null&&prev>0)return;
    c.drawColor(Main.BG);paint.setStyle(Paint.Style.FILL);paint.setTextAlign(Paint.Align.CENTER);
@@ -180,7 +158,7 @@ final class Eye extends View implements TextureView.SurfaceTextureListener {
   if(!auto&&!a.run){c.drawCircle(r.left,r.top,a.dp(8),paint);c.drawCircle(r.right,r.bottom,a.dp(8),paint);}
  }
  public boolean onTouchEvent(MotionEvent e){
-  if(a.byTouch)return finger(e);
+  if(a.byTouch)return a.rub(e);
   if(a.original||board==null||a.run||a.mouse.active)return true;
   float x=e.getX()/getWidth(),y=e.getY()/getHeight();
   switch(e.getActionMasked()){

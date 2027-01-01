@@ -9,7 +9,7 @@ final class Mouse implements BluetoothProfile.ServiceListener {
  final Handler main=new Handler(Looper.getMainLooper());
  BluetoothAdapter adapter;volatile BluetoothHidDevice hid;volatile BluetoothDevice phone;
  final Object lock=new Object();final Pace pace=new Pace();volatile String why="중지했습니다.";
- volatile boolean registered,active,down,hand;boolean opened,pending;
+ volatile boolean registered,active,down;boolean opened,pending;
  volatile int job,sent,failed;
  int kind,level;boolean swap;
  volatile int protocol=-1;int asked,joins,drops,moved;
@@ -87,12 +87,7 @@ final class Mouse implements BluetoothProfile.ServiceListener {
  // Each replay starts at the top-left corner. Keep report size and cadence uniform.
  void move(int x,int y,int dx,int dy,Runnable done){
   if(!ready()||active)return;
-  hand=false;send(Pace.plan(x,y,dx,dy,false,level),done);
- }
- // The user's own touch, so it does not depend on the board being recognised.
- void touch(int x,int y,int dx,int dy,Runnable done){
-  if(!ready()||active)return;
-  hand=true;send(Pace.plan(x,y,dx,dy,true,level),done);
+  send(Pace.plan(x,y,dx,dy,level),done);
  }
  // Left and right only, without going to a corner first. Step and interval show what the phone accepts.
  void sway(int step,int wait,Runnable done){
@@ -120,7 +115,7 @@ final class Mouse implements BluetoothProfile.ServiceListener {
   if(job!=token)return false;
   if(r[0]==1&&!down){ // the board check reads screen state, so it runs on the main thread
    boolean[] fine={false};CountDownLatch wait=new CountDownLatch(1);
-   main.post(()->{try{fine[0]=job==token&&(hand?a.touchAllowed():a.dragAllowed());}finally{wait.countDown();}});
+   main.post(()->{try{fine[0]=job==token&&a.dragAllowed();}finally{wait.countDown();}});
    try{if(!wait.await(1500,TimeUnit.MILLISECONDS)||!fine[0]){why="화면이 달라져 조작을 취소했습니다.";return false;}}
    catch(InterruptedException e){return false;}
   }
