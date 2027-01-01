@@ -1,8 +1,10 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="kr.matchpilot.app" android:versionCode="28" android:versionName="0.3.22-wifi">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="kr.matchpilot.app" android:versionCode="29" android:versionName="0.3.23-wifi">
 <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="35"/>
 <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
 <uses-feature android:name="android.hardware.bluetooth" android:required="true"/>
 <uses-permission android:name="android.permission.INTERNET"/>
+<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+<uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION"/>
 <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30"/>
 <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30"/>
 <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
@@ -11,4 +13,6 @@
 <application android:icon="@drawable/icon" android:allowBackup="false" android:usesCleartextTraffic="false" android:label="매치파일럿" android:theme="@android:style/Theme.Material.NoActionBar">
 <activity android:name=".Main" android:screenOrientation="portrait" android:exported="true">
 <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
-</activity></application></manifest>
+</activity>
+<receiver android:name=".UpdateResult" android:exported="false"><intent-filter><action android:name="android.intent.action.MY_PACKAGE_REPLACED"/></intent-filter></receiver>
+</application></manifest>

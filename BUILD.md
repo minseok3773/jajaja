@@ -1,6 +1,6 @@
 # Android 빌드와 테스트
 
-이 프로젝트는 Gradle 없이 Android SDK 도구로 빌드합니다. 앱 식별자는 `kr.matchpilot.app`이고 버전은 `0.3.22-wifi`입니다. 최소 Android API는 28이며 대상 API는 35입니다.
+이 프로젝트는 Gradle 없이 Android SDK 도구로 빌드합니다. 앱 식별자는 `kr.matchpilot.app`이고 버전은 `0.3.23-wifi`입니다. 최소 Android API는 28이며 대상 API는 35입니다.
 
 ## 빌드
 
@@ -13,7 +13,11 @@ bash build.sh
 unset PILOT_PASS
 ```
 
-첫 빌드 때 로컬에 `local.p12`가 생성됩니다. 비밀번호는 6자 이상으로 설정하고 서명 키와 함께 안전하게 보관하세요. 파일과 비밀번호를 저장소에 올리지 마세요. 별도로 생성한 키로 서명하면 배포된 시험판에 덮어 설치할 수 없습니다. 빌드 결과는 `out/MatchPilot-0.3.22.apk`입니다.
+첫 빌드 때 로컬에 `local.p12`가 생성됩니다. 비밀번호는 6자 이상으로 설정하고 서명 키와 함께 안전하게 보관하세요. 파일과 비밀번호를 저장소에 올리지 마세요. 별도로 생성한 키로 서명하면 배포된 시험판에 덮어 설치할 수 없습니다. 빌드 결과는 `out/MatchPilot-0.3.23.apk`입니다.
+
+## 자동 업데이트 배포
+
+`bash publish.sh out/MatchPilot-버전.apk "바뀐 점"`을 실행하면 `downloads/`에 설치 파일과 `latest.txt`가 만들어집니다. 커밋해서 올리면 0.3.23 이상이 설치된 앱이 다음에 열릴 때 받아 갑니다. 버전 번호(versionCode)를 올리고 같은 키로 서명해야 합니다.
 
 ## 검증
 

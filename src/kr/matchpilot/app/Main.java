@@ -25,7 +25,7 @@ public class Main extends Activity {
  int[] order=new int[Logic.names.length];boolean[] on=new boolean[order.length];
  TextView msg,bt,status,dimensions;Button play,originalButton;
  VideoPane pane;
- LinearLayout controls;
+ LinearLayout controls,root;Updater updater;
  boolean original;
  void updateSize(){
   ScreenSize s=pane.size;
@@ -89,7 +89,7 @@ public class Main extends Activity {
  public void onCreate(Bundle b){
   super.onCreate(b);read();mouse=new Mouse(this);
   getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-  LinearLayout root=col();root.setBackgroundColor(BG);root.setPadding(dp(12),dp(8),dp(12),dp(10));
+  root=col();root.setBackgroundColor(BG);root.setPadding(dp(12),dp(8),dp(12),dp(10));
   root.setOnApplyWindowInsetsListener((v,in)->{v.setPadding(dp(12)+in.getSystemWindowInsetLeft(),dp(6)+in.getSystemWindowInsetTop(),dp(12)+in.getSystemWindowInsetRight(),dp(8)+in.getSystemWindowInsetBottom());return in;});
   LinearLayout top=row();TextView name=label("매치파일럿",18,WHITE);name.setTypeface(Typeface.DEFAULT_BOLD);share(top,name,10);
   bt=label("연결 대기",13,MINT);bt.setGravity(Gravity.CENTER);share(top,bt,7);
@@ -111,6 +111,7 @@ public class Main extends Activity {
   padLevel=Pad.level(prefs.getInt("padLevel",Pad.NORMAL));padView=padPanel();padView.setVisibility(View.GONE);root.addView(padView);padLook();
   setContentView(root);
   if(!allowed()||!modePermission())ask();
+  updater=new Updater(this);updater.open();
   root.postDelayed(new Runnable(){public void run(){
     if(isDestroyed())return;
     if(run&&SystemClock.elapsedRealtime()-lastFrame>1500)halt("수신 영상이 멈춰 중지했습니다.");
@@ -157,7 +158,7 @@ public class Main extends Activity {
  protected void onResume(){
   super.onResume();live=true;nextCheck=0;
   if(allowed())mouse.init();
-  btUpdate();refreshDiscovery();
+  btUpdate();refreshDiscovery();if(updater!=null)updater.resume();
  }
  protected void onPause(){
   live=false;
@@ -276,10 +277,13 @@ public class Main extends Activity {
   "5   플레이 기록","한 수나 자동 플레이로 움직인 판의 글자와 선택한 수를 기억합니다. 화면 사진, 주소와 키, 기기 이름은 넣지 않습니다. 아래 버튼을 눌러 직접 공유할 때만 밖으로 나가며 앱을 종료하면 지워집니다.",
   "6   포인터 속도와 녹화","포인터 속도는 1부터 10까지 고릅니다. 처음 쓰는 속도에서는 두 칸의 위치를 다시 맞추고, 맞춘 위치는 속도마다 기억합니다. 녹화를 누르면 받은 화면을 영상과 장면 사진으로 갤러리의 MatchPilot 앨범에 저장합니다. 앱이 잘못 읽는 판은 녹화를 켠 채 아이폰에서 직접 플레이한 뒤 장면 사진을 보내세요. 파일은 직접 공유할 때만 밖으로 나갑니다.",
   "7   터치패드","터치패드를 열고 아이폰을 보면서 넓은 칸을 문지르면 포인터가 따라 움직입니다. 원하는 곳에서 클릭을 누르면 아이폰을 터치한 것과 같습니다. 블록을 옮길 때는 블록 위에서 잡고 끌기를 누르고 문지른 다음 놓기를 누르세요. 클릭을 누른 채 다른 손가락으로 문질러도 됩니다. 위치를 맞추지 않아도 쓸 수 있으며, 열려 있는 동안 퍼즐판 인식은 쉽니다.",
-  "8   멈추기","중지 또는 공기계 음량 버튼으로 멈춥니다. 화면 방송은 아이폰에서 따로 종료하세요. 광고나 골드 사용은 아이폰에서 직접 진행하세요. 공기계는 광고를 재생하거나 골드를 결제하지 않습니다. 화면 오인식에 대비해 지켜보며 사용하세요."})
+  "8   자동 업데이트","앱을 열 때 새 버전이 있으면 받아서 설치합니다. 설치가 끝나면 앱이 닫히니 다시 여세요. 연결과 위치 설정은 그대로 남습니다. 플레이나 화면 수신 중에는 설치하지 않습니다. 공개 저장소에서 설치 파일만 받으며 기기나 사용자 정보는 보내지 않습니다.",
+  "9   멈추기","중지 또는 공기계 음량 버튼으로 멈춥니다. 화면 방송은 아이폰에서 따로 종료하세요. 광고나 골드 사용은 아이폰에서 직접 진행하세요. 공기계는 광고를 재생하거나 골드를 결제하지 않습니다. 화면 오인식에 대비해 지켜보며 사용하세요."})
    l.addView(label(s,s.length()<20?18:15,s.length()<20?MINT:WHITE));
   l.addView(btn("플레이 기록 공유 · "+log.lines.size()+"줄",PANEL,this::shareLog));
-  dialog("처음 사용하는 방법",l);
+  AlertDialog[] self=new AlertDialog[1];
+  l.addView(btn("새 버전 확인 · 지금 "+version(),PANEL,()->{self[0].dismiss();play.postDelayed(()->updater.check(true),400);}));
+  self[0]=dialog("처음 사용하는 방법",l);
  }
  void shareLog(){
   if(log.lines.isEmpty()){toast("아직 기록이 없습니다. 한 수 또는 자동 플레이 뒤에 공유하세요.");return;}
