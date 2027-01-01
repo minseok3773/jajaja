@@ -1,0 +1,6 @@
+code=30
+name=0.3.24
+file=MatchPilot-0.3.24.apk
+size=106984
+sha256=82fa47bfb581ba433bfbaa00599208e73e484bd3fea0a19f7f4416dba8571bb8
+note=자동 업데이트 확인용
